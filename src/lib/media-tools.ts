@@ -46,6 +46,11 @@ export async function processVideo(step: Step, files: File[]) {
   const entry = new URL("index.js", directory).href;
   const { FFmpeg } = await import(/* webpackIgnore: true */ entry) as typeof import("@ffmpeg/ffmpeg");
   const engine = new FFmpeg();
+  const diagnostics: string[] = [];
+  engine.on("log", ({ message }) => {
+    if (message.trim()) diagnostics.push(message.trim());
+    if (diagnostics.length > 8) diagnostics.shift();
+  });
   try {
     await engine.load({
       coreURL: new URL("ffmpeg-core.js", directory).href,
@@ -53,11 +58,16 @@ export async function processVideo(step: Step, files: File[]) {
     }, { signal: AbortSignal.timeout(60_000) });
     const result = [];
     for (const file of files) {
+      diagnostics.length = 0;
       const input = "input.bin";
       const output = "output." + target.extension;
       await engine.writeFile(input, new Uint8Array(await file.arrayBuffer()));
-      const status = await engine.exec([...target.before, "-i", input, ...target.after, output], 120_000);
-      if (status !== 0) throw new Error("FFmpeg could not process “" + file.name + "”. Check the codec, selected time range, or audio track.");
+      const status = await engine.exec(["-filter_threads", "1", "-filter_complex_threads", "1",
+        ...target.before, "-threads", "1", "-i", input, ...target.after, "-threads", "1", output], 120_000);
+      if (status !== 0) {
+        const detail = diagnostics.filter((line) => !/^(?:Aborted|Conversion failed!|Exiting normally)/.test(line)).at(-1);
+        throw new Error("FFmpeg could not process “" + file.name + "”." + (detail ? " " + detail : ""));
+      }
       const bytes = await engine.readFile(output);
       if (typeof bytes === "string" || !bytes.byteLength) throw new Error("The output file is empty.");
       result.push(new File([new Uint8Array(bytes)], fileStem(file.name) + "-morphkit." + target.extension,

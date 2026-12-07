@@ -4,7 +4,7 @@ import {
   ArrowDown, ArrowUp, Check, ChevronRight, Clipboard, Download,
   File, FilePlus2, Play, Plus, UploadCloud, X,
 } from "lucide-react";
-import { useEffect, useId, useRef, useState, type DragEvent } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState, type DragEvent } from "react";
 import type { ToolData } from "@/lib/runner";
 import { accepts, acceptsFiles, kindLabels, toolDetails, toolIds, type ToolId } from "@/lib/tools";
 import { MAX_BYTES, MAX_FILES, MAX_STEPS, MAX_TEXT, parsePlan, type Plan, type Source, type Step } from "@/lib/workflow";
@@ -41,13 +41,14 @@ function FileExport({ file, preview }: { file: File; preview: boolean }) {
   </div>;
 }
 
-export function Workbench({ initial, source, draft, onDraftChange, blocked, onRun }: {
+export function Workbench({ initial, source, draft, onDraftChange, blocked, autoRun, onPinPlan }: {
   initial: Plan;
   source: Source;
   draft?: ToolData;
   onDraftChange: (data: ToolData) => void;
   blocked: boolean;
-  onRun: () => void;
+  autoRun: boolean;
+  onPinPlan: () => void;
 }) {
   const [steps, setSteps] = useState(initial.steps);
   const [extraStep, setExtraStep] = useState<ToolId | "">("");
@@ -59,6 +60,7 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, onRu
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  const compare = useRef<HTMLDivElement>(null);
   const worker = useRef<Worker | null>(null);
   const mounted = useRef(true);
   const runningRef = useRef(false);
@@ -90,6 +92,7 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, onRu
   }
 
   function updateSteps(next: Step[]) {
+    onPinPlan();
     setSteps(next);
     setExtraStep("");
     clearResult();
@@ -157,7 +160,7 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, onRu
     }
 
     const data: ToolData = textInput ? { kind: "text", text } : { kind: input, files };
-    onRun();
+    onPinPlan();
     runningRef.current = true;
     setRunning(true);
     setProgress(0);
@@ -208,6 +211,17 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, onRu
       setError("Clipboard access failed. Select the result to copy it manually.");
     }
   }
+
+  const runDemo = useEffectEvent(() => { void run(); });
+  useEffect(() => {
+    if (autoRun) runDemo();
+  }, [autoRun]);
+
+  useEffect(() => {
+    if (autoRun && result && comparison) {
+      compare.current?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+    }
+  }, [autoRun, comparison, result]);
 
   const extend = steps.length < MAX_STEPS && <div className="add-step">
     <select aria-label="Choose a compatible step" value={extraStep} disabled={running || blocked}
@@ -362,7 +376,7 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, onRu
         {(result.kind === "video" || result.kind === "audio") && result.files[0] &&
           <MediaPreview file={result.files[0]} kind={result.kind} />}
       </div>}
-      {result && comparison && files[0] && <Comparison before={files[0]} after={comparison} />}
+      {result && comparison && files[0] && <div ref={compare}><Comparison before={files[0]} after={comparison} /></div>}
     </div>
   );
 }

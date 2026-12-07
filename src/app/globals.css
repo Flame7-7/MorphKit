@@ -133,6 +133,8 @@ svg { flex-shrink: 0; vertical-align: middle; }
   font-size: 12px; font-weight: 780; transition: background .15s, border-color .15s;
 }
 .examples button:hover, .palette-filters button:hover { background: #e7efde; border-color: #788f76; }
+.examples .demo-start { background: var(--lime); border-color: #6b8949; color: #263721; margin-right: 5px; }
+.examples .demo-start:hover { background: #c9ef4c; }
 .keyboard-hint { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); }
 .keyboard-hint svg { margin-left: 9px; }
 

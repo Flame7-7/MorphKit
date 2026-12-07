@@ -12,6 +12,7 @@ let maskModel: Promise<BackgroundRemovalPipeline> | undefined;
 async function loadMask(device: "webgpu" | "wasm") {
   const { env, pipeline } = await import(/* webpackChunkName: "heavy-transformers" */ "@huggingface/transformers");
   env.localModelPath = asset("/models/");
+  env.allowLocalModels = true;
   env.allowRemoteModels = false;
   const wasm = env.backends.onnx.wasm;
   if (wasm) {
@@ -55,7 +56,7 @@ async function loadFaceDetector() {
   const vision = await FilesetResolver.forVisionTasks(asset("/runtime/vision"));
   return FaceDetector.createFromOptions(vision, {
     baseOptions: {
-      modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite",
+      modelAssetPath: asset("/models/blazeface/blaze_face_short_range.tflite"),
       delegate: "CPU",
     },
     runningMode: "IMAGE",

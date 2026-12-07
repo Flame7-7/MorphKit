@@ -1,7 +1,45 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { unzipSync } from "fflate";
 import { PDFDocument } from "pdf-lib";
+
+async function expectWorkflowResult(page: Page, output: Locator, timeout: number) {
+  const error = page.getByRole("region", { name: "Workflow", exact: true }).getByRole("alert");
+  await expect(output.or(error)).toBeVisible({ timeout });
+  expect(await error.allTextContents()).toEqual([]);
+}
+
+test.beforeEach(async ({ page }, info) => {
+  await page.addInitScript((simulateSuccess) => {
+    window.Worker = new Proxy(window.Worker, {
+      construct(target, args, constructor) {
+        const options = args[1] as WorkerOptions | undefined;
+        if (options?.name !== "morphkit-local-planner") return Reflect.construct(target, args, constructor);
+        const channel = new EventTarget();
+        return Object.assign(channel, {
+          terminate() {},
+          postMessage(message: { id?: number }) {
+            if (message.id === undefined) return;
+            queueMicrotask(() => channel.dispatchEvent(new MessageEvent("message", {
+              data: simulateSuccess ?
+                { id: message.id, type: "result", plan: { steps: [{ tool: "imageResize", options: { width: 640 } }] } } :
+                { id: message.id, type: "error", message: "WebGPU unavailable in this test.", unavailable: true },
+            })));
+          },
+        });
+      },
+    });
+  }, info.title.includes("local LLM stub"));
+});
+
+test("the local LLM stub handles language beyond the regex and marks its source", async ({ page }) => {
+  await page.goto("/");
+  const command = page.getByRole("textbox", { name: "Describe a task" });
+  await command.fill("Give this picture a horizontal extent of six hundred and forty pixels");
+  await expect(page.getByRole("heading", { name: "Resize images" })).toBeVisible();
+  await expect(page.getByLabel("Width in pixels", { exact: true })).toHaveValue("640");
+  await expect(page.getByText("ai-local", { exact: true })).toBeVisible();
+});
 
 async function fixtureImage(page: Page) {
   const encoded = await page.evaluate(() => {
@@ -36,8 +74,9 @@ test("desktop command morphs into a working image pipeline and downloads a real 
   await expect(command).toBeFocused();
   expect(await surface.evaluate((node: HTMLElement) => node.offsetWidth)).toBeGreaterThan(idleWidth);
   await expect(surface.getByText("source.png")).toBeVisible();
-  await expect(page.getByLabel("Width in pixels")).toHaveValue("24");
-  await expect(page.getByLabel("Quality (%)")).toHaveValue("65");
+  await expect(page.getByLabel("Width in pixels", { exact: true })).toHaveValue("24");
+  await expect(page.getByLabel("Quality (%)", { exact: true })).toHaveValue("65");
+  await expect(page.getByText("regex", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Run workflow" }).click();
   await expect(page.getByRole("heading", { name: "Result" })).toBeVisible();
   const download = page.waitForEvent("download");
@@ -106,25 +145,150 @@ test("image rotation and grayscale preserve the expected dimensions and pixel va
   expect(output.slice(2)).toEqual([78, 78, 78, 255]);
 });
 
-test("Jev opt-in posts only the command and falls back when the key is absent", async ({ page, request }) => {
+test("Jev without a key falls back without posting the command", async ({ page, request }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Local mode" }).click();
   await page.getByRole("checkbox", { name: "Use TypeSafe Jev" }).check();
   await page.keyboard.press("Escape");
   const requests: string[] = [];
-  page.on("request", (request) => { if (request.url().endsWith("/api/intent")) requests.push(request.url()); });
+  page.on("request", (request) => { if (request.url().endsWith("/api/intent")) requests.push(request.method()); });
   await page.getByRole("textbox", { name: "Describe a task" }).fill("Format JSON");
   await expect(page.getByRole("heading", { name: "Format JSON", exact: true })).toBeVisible();
   expect(requests).toEqual([]);
-  const outgoing = page.waitForRequest("**/api/intent");
   await page.getByRole("button", { name: "Ask Jev" }).click();
-  expect((await outgoing).postDataJSON()).toEqual({ prompt: "Format JSON" });
   await expect(page.getByText(/Jev is unavailable here/)).toBeVisible();
+  expect(requests).toEqual(["GET"]);
   await expect(page.getByRole("heading", { name: "Format JSON", exact: true })).toBeVisible();
   const forbidden = await request.post("/api/intent", {
     headers: { origin: "https://example.com" }, data: { prompt: "Format JSON" },
   });
   expect(forbidden.status()).toBe(403);
+});
+
+test("explicitly enabled and configured Jev receives only the command after local AI fails", async ({ page }) => {
+  let submitted: unknown;
+  await page.route("**/api/intent", async (route) => {
+    if (route.request().method() === "GET") { await route.fulfill({ json: { configured: true } }); return; }
+    submitted = route.request().postDataJSON();
+    await route.fulfill({ json: { source: "jev", plan: { steps: [{ tool: "jsonFormat", options: { indent: 4 } }] } } });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Local mode" }).click();
+  await page.getByRole("checkbox", { name: "Use TypeSafe Jev" }).check();
+  await page.keyboard.press("Escape");
+  await page.getByRole("textbox", { name: "Describe a task" }).fill("Format JSON");
+  await expect(page.getByRole("heading", { name: "Format JSON", exact: true })).toBeVisible();
+  expect(submitted).toBeUndefined();
+  await page.getByRole("button", { name: "Ask Jev" }).click();
+  await expect(page.getByText("jev", { exact: true })).toBeVisible();
+  expect(submitted).toEqual({ prompt: "Format JSON" });
+});
+
+test("background removal runs the real local model on a fixture and makes a transparent PNG", async ({ page, request }) => {
+  const fixture = await request.get("/demo/portrait.webp");
+  expect(fixture.ok()).toBeTruthy();
+  await page.goto("/");
+  await page.getByRole("textbox", { name: "Describe a task" }).fill("Remove the background");
+  await page.getByLabel("Select files").setInputFiles({ name: "portrait.webp", mimeType: "image/webp", buffer: await fixture.body() });
+  await page.getByRole("button", { name: "Run tool" }).click();
+  const result = page.getByRole("img", { name: "portrait-cutout.png", exact: true });
+  await expectWorkflowResult(page, result, 30_000);
+  const alpha = await result.evaluate(async (image: HTMLImageElement) => {
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const context = canvas.getContext("2d")!;
+    context.drawImage(image, 0, 0);
+    return [context.getImageData(3, 3, 1, 1).data[3],
+      context.getImageData(canvas.width * .5, canvas.height * .55, 1, 1).data[3]];
+  });
+  expect(alpha[0]).toBeLessThan(120);
+  expect(alpha[1]).toBeGreaterThan(180);
+});
+
+test("the built-in demo types the workflow, creates a ZIP, and ends on the comparison", async ({ page }) => {
+  const external: string[] = [];
+  page.on("request", (request) => {
+    if (/^https?:/.test(request.url()) && !request.url().startsWith("http://127.0.0.1:")) external.push(request.url());
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Try the demo" }).click();
+  const command = page.getByRole("textbox", { name: "Describe a task" });
+  await expect(command).toHaveValue(/^remove the background/, { timeout: 12_000 });
+  await expect(page.getByRole("list", { name: "Matched steps" })).toContainText("Create ZIP", { timeout: 15_000 });
+  await expectWorkflowResult(page, page.getByRole("link", { name: /morphkit.zip/ }), 25_000);
+  const compare = page.getByRole("slider", { name: "Compare before and after" });
+  await expect(compare).toBeVisible();
+  await compare.fill("34");
+  await expect(compare).toHaveValue("34");
+  expect(external).toEqual([]);
+});
+
+test("face blurring uses the bundled detector on the portrait fixture", async ({ page, request }) => {
+  const fixture = await request.get("/demo/portrait.webp");
+  await page.goto("/");
+  await page.getByRole("textbox", { name: "Describe a task" }).fill("Blur faces");
+  await page.getByLabel("Select files").setInputFiles({ name: "portrait.webp", mimeType: "image/webp", buffer: await fixture.body() });
+  await page.getByRole("button", { name: "Run tool" }).click();
+  await expectWorkflowResult(page, page.getByRole("img", { name: "portrait-blurred.png", exact: true }), 20_000);
+});
+
+test("PDF text extraction and image OCR feed the text panel", async ({ page }) => {
+  const pdf = await PDFDocument.create();
+  pdf.addPage().drawText("MorphKit reads this page.", { x: 40, y: 500, size: 24 });
+  await page.goto("/");
+  const command = page.getByRole("textbox", { name: "Describe a task" });
+  await command.fill("Extract text from PDF then count words");
+  await page.getByLabel("Select files").setInputFiles({ name: "example.pdf", mimeType: "application/pdf", buffer: Buffer.from(await pdf.save()) });
+  await page.getByRole("button", { name: "Run workflow" }).click();
+  await expect(page.getByLabel("Text result")).toHaveValue(/Words: 4/);
+
+  const encoded = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 800;
+    canvas.height = 200;
+    const context = canvas.getContext("2d")!;
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, 800, 200);
+    context.fillStyle = "#000";
+    context.font = "64px Arial";
+    context.fillText("LOCAL OCR", 45, 125);
+    return canvas.toDataURL().split(",")[1];
+  });
+  await command.fill("OCR this image");
+  await page.getByRole("heading", { name: "Read text from images" }).waitFor();
+  await page.getByLabel("Select files").setInputFiles({ name: "text.png", mimeType: "image/png", buffer: Buffer.from(encoded, "base64") });
+  await page.getByRole("button", { name: "Run tool" }).click();
+  await expectWorkflowResult(page, page.getByLabel("Text result"), 20_000);
+  await expect(page.getByLabel("Text result")).toHaveValue(/LOCAL OCR/i);
+});
+
+test("the single-thread media runtime converts a real video to GIF", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("textbox", { name: "Describe a task" }).fill("Convert video to GIF");
+  await page.getByLabel("Select files").setInputFiles("tests/browser/fixtures/tones.webm");
+  await page.getByRole("button", { name: "Run tool" }).click();
+  await expectWorkflowResult(page, page.getByRole("img", { name: "Animated GIF preview" }), 26_000);
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: /tones-morphkit.gif/ }).click();
+  const gif = await download;
+  expect((await readFile((await gif.path())!)).subarray(0, 3).toString()).toBe("GIF");
+});
+
+test("video thumbnails and the extracted audio waveform use real media", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("textbox", { name: "Describe a task" }).fill("Compress video then trim from 0 to 1 then extract audio as WAV");
+  await page.getByLabel("Select files").setInputFiles("tests/browser/fixtures/tones.webm");
+  await expect(page.getByRole("img", { name: "Frame 6" })).toBeVisible();
+  await page.getByRole("button", { name: "Run workflow" }).click();
+  await expectWorkflowResult(page, page.getByRole("img", { name: "Audio waveform" }), 28_000);
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: /\.wav/ }).click();
+  const wav = await download;
+  const header = (await readFile((await wav.path())!)).subarray(0, 12).toString();
+  expect(header.slice(0, 4)).toBe("RIFF");
+  expect(header.slice(8)).toBe("WAVE");
 });
 
 test("a narrow viewport can reload offline and run a workflow after an invalid input", async ({ page, context }) => {

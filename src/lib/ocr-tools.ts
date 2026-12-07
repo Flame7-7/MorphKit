@@ -5,6 +5,8 @@ async function createOcr() {
   return createWorker("eng", OEM.LSTM_ONLY, {
     workerPath: "/runtime/ocr/worker.min.js",
     corePath: new URL("/runtime/ocr/", location.origin).href,
+    langPath: new URL("/models/ocr/", location.origin).href,
+    gzip: false,
     workerBlobURL: false,
   });
 }

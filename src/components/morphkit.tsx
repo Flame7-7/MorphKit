@@ -1,9 +1,10 @@
 "use client";
 
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
-import { ArrowDown, ChevronDown, Command, CornerDownLeft, Grid2X2, LockKeyhole, Sparkles, X } from "lucide-react";
+import { ArrowDown, ChevronDown, Command, CornerDownLeft, Grid2X2, LockKeyhole, Play, Sparkles, X } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { classifyLocal, examples } from "@/lib/intent";
+import { demoCommand, typeDemo } from "@/lib/demo";
 import type { PlannerProgress } from "@/lib/local-planner";
 import { planLocally, resetLocalPlanner } from "@/lib/planner-client";
 import type { ToolData } from "@/lib/runner";
@@ -26,6 +27,8 @@ export function MorphKit() {
   const [draft, setDraft] = useState<ToolData>();
   const [useAI, setUseAI] = useState(true);
   const [plannerProgress, setPlannerProgress] = useState<PlannerProgress>();
+  const [demoPlaying, setDemoPlaying] = useState(false);
+  const [autoRun, setAutoRun] = useState(false);
   const [useJev, setUseJev] = useState(false);
   const [modeOpen, setModeOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -39,6 +42,7 @@ export function MorphKit() {
   const pending = useRef<AbortController | null>(null);
   const localRequest = useRef<{ query: string; task: Promise<Plan>; abort: AbortController } | null>(null);
   const direct = useRef("");
+  const demo = useRef<AbortController | null>(null);
   const query = prompt.trim();
   const waitingForMatch = Boolean(active && active.command !== query);
   const firstTool = active && toolDetails(active.plan.steps[0].tool);
@@ -66,6 +70,7 @@ export function MorphKit() {
     return () => {
       window.removeEventListener("keydown", shortcut);
       pending.current?.abort();
+      demo.current?.abort();
     };
   }, []);
 
@@ -81,7 +86,7 @@ export function MorphKit() {
     }, 180);
     const abort = new AbortController();
     const local = window.setTimeout(() => {
-      if (!useAI || query.length < 3 || direct.current === query || localRequest.current?.query === query) return;
+      if (!useAI || demoPlaying || query.length < 3 || direct.current === query || localRequest.current?.query === query) return;
       const task = planLocally(query, abort.signal, setPlannerProgress);
       localRequest.current = { query, task, abort };
       void task.then((plan) => {
@@ -95,7 +100,7 @@ export function MorphKit() {
       window.clearTimeout(local);
       abort.abort();
     };
-  }, [query, useAI]);
+  }, [query, useAI, demoPlaying]);
 
   useEffect(() => {
     if (focusCount > 0) surface.current?.querySelector<HTMLElement>("[data-tool-heading]")?.focus();
@@ -126,8 +131,19 @@ export function MorphKit() {
     setBusy(false);
   }
 
+  function pinPlan() {
+    localRequest.current?.abort.abort();
+    direct.current = query;
+    cancelRequest();
+    setPlannerProgress(undefined);
+  }
+
   function changePrompt(value: string) {
     cancelRequest();
+    demo.current?.abort();
+    demo.current = null;
+    setDemoPlaying(false);
+    setAutoRun(false);
     localRequest.current?.abort.abort();
     localRequest.current = null;
     direct.current = "";
@@ -137,6 +153,32 @@ export function MorphKit() {
     if (!value.trim()) {
       setActive(undefined);
       setDraft(undefined);
+    }
+  }
+
+  async function playDemo() {
+    changePrompt("");
+    const request = new AbortController();
+    demo.current = request;
+    setDemoPlaying(true);
+    try {
+      const response = await fetch("/demo/portrait.webp", { signal: request.signal });
+      if (!response.ok) throw new Error("The demo photo could not load.");
+      const blob = await response.blob();
+      request.signal.throwIfAborted();
+      const file = new File([blob], "portrait.webp", { type: "image/webp" });
+      setDraft({ kind: "images", files: [file] });
+      await typeDemo(request.signal, setPrompt);
+      direct.current = demoCommand;
+      setActive(makeMatch(demoCommand, classifyLocal(demoCommand), "regex"));
+      setAutoRun(true);
+    } catch (error) {
+      if (!request.signal.aborted) setNotice({ text: error instanceof Error ? error.message : "The demo could not start.", error: true });
+    } finally {
+      if (demo.current === request) {
+        demo.current = null;
+        setDemoPlaying(false);
+      }
     }
   }
 
@@ -221,7 +263,7 @@ export function MorphKit() {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!query || busy) return;
+    if (!query || busy || demoPlaying) return;
     setNotice(undefined);
     if (active?.command === query && active.source !== "regex") openLocal();
     else void resolveCommand();
@@ -278,7 +320,7 @@ export function MorphKit() {
                 }} />
               {prompt ? <>
                 <button className="icon-button clear-command" type="button" aria-label="Clear command" onClick={clear}><X size={18} /></button>
-                <button className="command-action" type="submit" disabled={busy || !query}
+                <button className="command-action" type="submit" disabled={busy || demoPlaying || !query}
                   aria-label={useJev ? "Ask Jev" : "Open tool"}>
                   <span>{busy ? "Asking…" : useJev ? "Ask Jev" : "Open"}</span>
                   {useJev ? <Sparkles size={16} aria-hidden="true" /> : <ArrowDown size={17} aria-hidden="true" />}
@@ -308,12 +350,7 @@ export function MorphKit() {
                     </AnimatePresence>
                   </ol>}
                   <Workbench key={active.key} initial={active.plan} source={active.source}
-                    draft={draft} onDraftChange={setDraft} blocked={waitingForMatch} onRun={() => {
-                      localRequest.current?.abort.abort();
-                      direct.current = query;
-                      cancelRequest();
-                      setPlannerProgress(undefined);
-                    }} />
+                    draft={draft} onDraftChange={setDraft} blocked={waitingForMatch || demoPlaying} autoRun={autoRun} onPinPlan={pinPlan} />
                 </section>
               </motion.div>}
             </AnimatePresence>
@@ -323,13 +360,17 @@ export function MorphKit() {
           </motion.section>
 
           <motion.div layout="position" className="stage-hints">
-            {!active && <div className="examples" aria-label="Example commands">
+            {!active && !demoPlaying && <div className="examples" aria-label="Example commands">
+              <button type="button" className="demo-start" onClick={() => void playDemo()}>
+                <Play size={15} aria-hidden="true" />Try the demo
+              </button>
               <span>Try</span>
               {examples.map((example) => <button type="button" key={example.label} onClick={() => openExample(example.prompt)}>
                 <ToolIcon name={example.icon} size={15} />{example.label}
               </button>)}
             </div>}
-            {active && <div className="keyboard-hint"><kbd>Esc</kbd> clears the command
+            {demoPlaying && <button className="secondary-button" type="button" onClick={clear}>Stop demo</button>}
+            {active && !demoPlaying && <div className="keyboard-hint"><kbd>Esc</kbd> clears the command
               <CornerDownLeft size={13} aria-label="Enter" /><span>{useJev ? "asks Jev" : "opens the tool"}</span></div>}
           </motion.div>
         </main>
