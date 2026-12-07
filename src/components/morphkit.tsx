@@ -1,0 +1,268 @@
+"use client";
+
+import { AnimatePresence, motion, MotionConfig } from "motion/react";
+import { ArrowDown, ChevronDown, Command, CornerDownLeft, Grid2X2, LockKeyhole, Sparkles, X } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { classifyLocal, examples } from "@/lib/intent";
+import type { ToolData } from "@/lib/runner";
+import { toolDetails, type ToolId } from "@/lib/tools";
+import { MAX_PROMPT, parsePlan, type Plan, type Source } from "@/lib/workflow";
+import { Mark, ToolIcon } from "./icons";
+import { ToolPalette } from "./tool-palette";
+import { Workbench } from "./workbench";
+
+type Match = { command: string; plan: Plan; source: Source; key: string };
+type Notice = { text: string; error?: boolean };
+
+function makeMatch(command: string, plan: Plan, source: Source): Match {
+  return { command, plan, source, key: JSON.stringify(plan) };
+}
+
+export function MorphKit() {
+  const [prompt, setPrompt] = useState("");
+  const [active, setActive] = useState<Match>();
+  const [draft, setDraft] = useState<ToolData>();
+  const [useJev, setUseJev] = useState(false);
+  const [modeOpen, setModeOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<Notice>();
+  const [unmatched, setUnmatched] = useState("");
+  const [focusCount, setFocusCount] = useState(0);
+  const command = useRef<HTMLInputElement>(null);
+  const surface = useRef<HTMLElement>(null);
+  const palette = useRef<HTMLDialogElement>(null);
+  const mode = useRef<HTMLDivElement>(null);
+  const pending = useRef<AbortController | null>(null);
+  const query = prompt.trim();
+  const waitingForMatch = Boolean(active && active.command !== query);
+  const firstTool = active && toolDetails(active.plan.steps[0].tool);
+  const chain = Boolean(active && active.plan.steps.length > 1);
+
+  useEffect(() => {
+    function shortcut(event: KeyboardEvent) {
+      if (event.isComposing) return;
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        palette.current?.close();
+        command.current?.focus();
+      }
+      if (event.key === "/" && !event.altKey && !event.ctrlKey && !event.metaKey && !palette.current?.open) {
+        const editable = event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable]");
+        if (editable && !(event.target === command.current && !command.current.value)) return;
+        event.preventDefault();
+        palette.current?.showModal();
+      }
+    }
+    window.addEventListener("keydown", shortcut);
+    if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
+      void navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => undefined);
+    }
+    return () => {
+      window.removeEventListener("keydown", shortcut);
+      pending.current?.abort();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!query) return;
+    const timeout = window.setTimeout(() => {
+      let next: Match;
+      try {
+        next = makeMatch(query, classifyLocal(query), "local");
+      } catch {
+        setUnmatched(query);
+        return;
+      }
+      setActive((previous) => previous?.command === query ? previous : next);
+    }, 180);
+    return () => window.clearTimeout(timeout);
+  }, [query]);
+
+  useEffect(() => {
+    if (focusCount > 0) surface.current?.querySelector<HTMLElement>("[data-tool-heading]")?.focus();
+  }, [focusCount]);
+
+  useEffect(() => {
+    if (!modeOpen) return;
+    function outside(event: PointerEvent) {
+      if (!mode.current?.contains(event.target as Node)) setModeOpen(false);
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setModeOpen(false);
+        mode.current?.querySelector("button")?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [modeOpen]);
+
+  function cancelRequest() {
+    pending.current?.abort();
+    pending.current = null;
+    setBusy(false);
+  }
+
+  function changePrompt(value: string) {
+    cancelRequest();
+    setPrompt(value);
+    setNotice(undefined);
+    if (!value.trim()) {
+      setActive(undefined);
+      setDraft(undefined);
+    }
+  }
+
+  function clear() {
+    changePrompt("");
+    command.current?.focus();
+  }
+
+  function openExample(value: string) {
+    changePrompt(value);
+    setActive(makeMatch(value, classifyLocal(value), "local"));
+    command.current?.focus();
+  }
+
+  function chooseTool(id: ToolId) {
+    const title = toolDetails(id).title;
+    changePrompt(title);
+    setActive(makeMatch(title, parsePlan({ steps: [{ tool: id }] }), "manual"));
+    palette.current?.close();
+    setFocusCount((count) => count + 1);
+  }
+
+  function openLocal() {
+    try {
+      if (active?.command !== query) setActive(makeMatch(query, classifyLocal(query), "local"));
+      setFocusCount((count) => count + 1);
+    } catch (error) {
+      setNotice({ text: error instanceof Error ? error.message : "Couldn’t match a tool.", error: true });
+    }
+  }
+
+  async function askJev() {
+    const request = new AbortController();
+    pending.current = request;
+    setBusy(true);
+    try {
+      const response = await fetch("/api/intent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: query }),
+        signal: AbortSignal.any([request.signal, AbortSignal.timeout(6000)]),
+      });
+      const answer = await response.json();
+      if (!response.ok) throw new Error("Jev could not resolve the request.");
+      if (request.signal.aborted) return;
+      setActive(makeMatch(query, parsePlan(answer.plan), answer.source === "jev" ? "jev" : "local"));
+      if (typeof answer.notice === "string") setNotice({ text: answer.notice });
+      setFocusCount((count) => count + 1);
+    } catch {
+      if (request.signal.aborted) return;
+      setNotice({ text: "Jev is unavailable. MorphKit is using its local tools." });
+      openLocal();
+    } finally {
+      if (pending.current === request) {
+        pending.current = null;
+        setBusy(false);
+      }
+    }
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!query || busy) return;
+    setNotice(undefined);
+    if (useJev) void askJev();
+    else openLocal();
+  }
+
+  return (
+    <MotionConfig reducedMotion="user" transition={{ layout: { type: "spring", duration: 0.42, bounce: 0.16 } }}>
+      <div className="app-shell">
+        <header className="topbar">
+          <button className="brand" type="button" onClick={clear}><Mark /> MorphKit</button>
+          <div className="top-actions">
+            <button className="tools-trigger" type="button" onClick={() => palette.current?.showModal()} aria-haspopup="dialog">
+              <Grid2X2 size={16} aria-hidden="true" /><span>Tools</span><kbd aria-hidden="true">/</kbd>
+            </button>
+            <div className="mode" ref={mode}>
+              <button className="mode-trigger" type="button" aria-expanded={modeOpen}
+                aria-controls={modeOpen ? "mode-settings" : undefined} onClick={() => setModeOpen(!modeOpen)}>
+                <span className="mode-dot" aria-hidden="true" />{useJev ? "Jev enabled" : "Local mode"}
+                <ChevronDown size={14} aria-hidden="true" />
+              </button>
+              {modeOpen && <div className="mode-popover" id="mode-settings">
+                <label className="mode-option"><input type="checkbox" checked={useJev} onChange={(event) => {
+                  cancelRequest();
+                  setNotice(undefined);
+                  setUseJev(event.target.checked);
+                }} /> Use TypeSafe Jev</label>
+                <p>Only commands submitted with Enter or Ask Jev go to TypeSafe. Your files and tool inputs stay here.</p>
+              </div>}
+            </div>
+          </div>
+        </header>
+
+        <main className="stage">
+          <h1 className="sr-only">MorphKit browser tools</h1>
+          <motion.section ref={surface} layout className="morph-surface"
+            data-state={chain ? "workflow" : active ? "tool" : "idle"} aria-label="Command and tools">
+            <motion.form layout="position" className="command-form" onSubmit={submit}>
+              <span className="command-glyph" data-category={firstTool?.category} aria-hidden="true">
+                {chain ? <ToolIcon name="Workflow" /> : firstTool ? <ToolIcon name={firstTool.icon} /> : <Command size={21} strokeWidth={1.7} />}
+              </span>
+              <label className="sr-only" htmlFor="command">Describe a task</label>
+              <input id="command" ref={command} autoComplete="off" maxLength={MAX_PROMPT} value={prompt}
+                onChange={(event) => changePrompt(event.target.value)} placeholder="What do you want to do?"
+                onKeyDown={(event) => {
+                  if (event.key === "Escape" && !modeOpen && prompt) { event.preventDefault(); clear(); }
+                }} />
+              {prompt ? <>
+                <button className="icon-button clear-command" type="button" aria-label="Clear command" onClick={clear}><X size={18} /></button>
+                <button className="command-action" type="submit" disabled={busy || !query}
+                  aria-label={useJev ? "Ask Jev" : "Open tool"}>
+                  <span>{busy ? "Asking…" : useJev ? "Ask Jev" : "Open"}</span>
+                  {useJev ? <Sparkles size={16} aria-hidden="true" /> : <ArrowDown size={17} aria-hidden="true" />}
+                </button>
+              </> : <kbd className="command-shortcut">Ctrl K</kbd>}
+            </motion.form>
+
+            <AnimatePresence initial={false}>
+              {active && <motion.div className="morph-body" key="tool-body" layout="position"
+                initial={{ opacity: 0, y: -9 }} animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -7 }} transition={{ duration: 0.18 }}>
+                <section aria-label="Workflow">
+                  {waitingForMatch && unmatched === query && <p className="matching-note" role="status">Keep typing to update this tool.</p>}
+                  <Workbench key={active.key} initial={active.plan} source={active.source}
+                    draft={draft} onDraftChange={setDraft} blocked={waitingForMatch} />
+                </section>
+              </motion.div>}
+            </AnimatePresence>
+            {notice && <motion.div layout="position" className="surface-notice">
+              <p className={notice.error ? "notice error" : "notice"} role={notice.error ? "alert" : "status"}>{notice.text}</p>
+            </motion.div>}
+          </motion.section>
+
+          <motion.div layout="position" className="stage-hints">
+            {!active && <div className="examples" aria-label="Example commands">
+              <span>Try</span>
+              {examples.map((example) => <button type="button" key={example.label} onClick={() => openExample(example.prompt)}>
+                <ToolIcon name={example.icon} size={15} />{example.label}
+              </button>)}
+            </div>}
+            {active && <div className="keyboard-hint"><kbd>Esc</kbd> clears the command
+              <CornerDownLeft size={13} aria-label="Enter" /><span>{useJev ? "asks Jev" : "opens the tool"}</span></div>}
+          </motion.div>
+        </main>
+        <footer className="footer"><LockKeyhole size={15} aria-hidden="true" /> Files stay on this device</footer>
+        <ToolPalette dialog={palette} onChoose={chooseTool} />
+      </div>
+    </MotionConfig>
+  );
+}
