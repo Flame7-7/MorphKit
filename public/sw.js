@@ -30,7 +30,15 @@ self.addEventListener("fetch", (event) => {
   if (request.mode === "navigate" && url.pathname === "/") {
     // Keep the cached shell paired with the chunks from the same build.
     event.respondWith(caches.open(version).then(async (cache) => (await cache.match("/")) ?? fetch(request)));
-  } else if (assets.has(url.pathname)) {
-    event.respondWith(caches.open(version).then(async (cache) => (await cache.match(url.pathname)) ?? fetch(request)));
+  } else if (/^\/(?:_next\/static|runtime|models|demo)\//.test(url.pathname)) {
+    event.respondWith(caches.open(version).then(async (cache) => {
+      const saved = await cache.match(url.pathname);
+      if (saved) return saved;
+      const response = await fetch(request);
+      if (response.status === 200) {
+        try { await cache.put(url.pathname, response.clone()); } catch { /* A full cache does not block processing. */ }
+      }
+      return response;
+    }));
   }
 });

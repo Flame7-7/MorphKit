@@ -7,6 +7,7 @@ import { categoryIcons, ToolIcon } from "./icons";
 
 type Filter = Category | "All tools";
 const filters = ["All tools", ...categories] as const;
+const extra = new Set<ToolId>(["sha256", "base64Encode", "base64Decode", "textUppercase", "textLowercase"]);
 
 export function ToolPalette({ dialog, onChoose }: {
   dialog: RefObject<HTMLDialogElement | null>;
@@ -20,6 +21,15 @@ export function ToolPalette({ dialog, onChoose }: {
     return (filter === "All tools" || filter === tool.category) &&
       (tool.title + " " + tool.description + " " + tool.category).toLowerCase().includes(query);
   });
+  function listTool(id: ToolId) {
+    const tool = toolDetails(id);
+    return <button type="button" className="palette-tool" key={id} onClick={() => onChoose(id)}>
+      <span className="tool-icon" data-category={tool.category}><ToolIcon name={tool.icon} size={18} /></span>
+      <span><strong>{tool.title}</strong><small>{tool.description}</small></span>
+      <ArrowUpRight size={15} aria-hidden="true" />
+    </button>;
+  }
+  const more = visible.filter((id) => extra.has(id));
   return (
     <dialog className="tool-palette" aria-labelledby="palette-title" ref={dialog} onClose={() => {
       setFilter("All tools");
@@ -46,14 +56,11 @@ export function ToolPalette({ dialog, onChoose }: {
       </nav>
       <div className="palette-list">
         {!visible.length && <p role="status">No tools match your search.</p>}
-        {visible.map((id) => {
-          const tool = toolDetails(id);
-          return <button type="button" className="palette-tool" key={id} onClick={() => onChoose(id)}>
-            <span className="tool-icon" data-category={tool.category}><ToolIcon name={tool.icon} size={18} /></span>
-            <span><strong>{tool.title}</strong><small>{tool.description}</small></span>
-            <ArrowUpRight size={15} aria-hidden="true" />
-          </button>;
-        })}
+        {visible.filter((id) => !extra.has(id)).map(listTool)}
+        {!!more.length && <details className="palette-more" open={query ? true : undefined}>
+          <summary>More</summary>
+          {more.map(listTool)}
+        </details>}
       </div>
     </dialog>
   );

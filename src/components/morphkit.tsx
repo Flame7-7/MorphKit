@@ -264,7 +264,7 @@ export function MorphKit() {
 
         <main className="stage">
           <h1 className="sr-only">MorphKit browser tools</h1>
-          <motion.section ref={surface} layout className="morph-surface"
+          <motion.section ref={surface} layout className="morph-surface" data-kind={firstTool?.input}
             data-state={chain ? "workflow" : active ? "tool" : "idle"} aria-label="Command and tools">
             <motion.form layout="position" className="command-form" onSubmit={submit}>
               <span className="command-glyph" data-category={firstTool?.category} aria-hidden="true">
@@ -296,6 +296,17 @@ export function MorphKit() {
                 exit={{ opacity: 0, y: -7 }} transition={{ duration: 0.18 }}>
                 <section aria-label="Workflow">
                   {waitingForMatch && unmatched === query && <p className="matching-note" role="status">Keep typing to update this tool.</p>}
+                  {chain && <ol className="pipeline" aria-label="Matched steps">
+                    <AnimatePresence initial={false}>
+                      {active.plan.steps.map((step, index) => {
+                        const tool = toolDetails(step.tool);
+                        return <motion.li layout="position" key={step.tool + index} initial={{ opacity: 0, scale: .88 }}
+                          animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: .88 }} transition={{ duration: .17 }}>
+                          <ToolIcon name={tool.icon} size={14} />{tool.title}
+                        </motion.li>;
+                      })}
+                    </AnimatePresence>
+                  </ol>}
                   <Workbench key={active.key} initial={active.plan} source={active.source}
                     draft={draft} onDraftChange={setDraft} blocked={waitingForMatch} onRun={() => {
                       localRequest.current?.abort.abort();

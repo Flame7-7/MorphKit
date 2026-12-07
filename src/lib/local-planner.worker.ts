@@ -14,7 +14,7 @@ function send(message: PlannerReply) {
 async function loadEngine() {
   const gpu = (navigator as unknown as { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
   if (!await gpu?.requestAdapter()) throw new Error("Local AI needs a WebGPU-capable browser and device.");
-  const { CreateMLCEngine, prebuiltAppConfig } = await import("@mlc-ai/web-llm");
+  const { CreateMLCEngine, prebuiltAppConfig } = await import(/* webpackChunkName: "heavy-webllm" */ "@mlc-ai/web-llm");
   return CreateMLCEngine(model, {
     appConfig: { ...prebuiltAppConfig, cacheBackend: "indexeddb" },
     initProgressCallback(report) {

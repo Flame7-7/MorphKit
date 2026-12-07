@@ -8,6 +8,7 @@ import { useEffect, useId, useRef, useState, type DragEvent } from "react";
 import type { ToolData } from "@/lib/runner";
 import { accepts, acceptsFiles, kindLabels, toolDetails, toolIds, type ToolId } from "@/lib/tools";
 import { MAX_BYTES, MAX_FILES, MAX_STEPS, MAX_TEXT, parsePlan, type Plan, type Source, type Step } from "@/lib/workflow";
+import { Comparison, MediaPreview } from "./media-preview";
 
 type WorkerReply =
   | { type: "progress"; index: number }
@@ -54,6 +55,7 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, onRu
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState(0);
   const [result, setResult] = useState<ToolData>();
+  const [comparison, setComparison] = useState<File>();
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
@@ -82,6 +84,7 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, onRu
 
   function clearResult() {
     setResult(undefined);
+    setComparison(undefined);
     setError("");
     setCopied(false);
   }
@@ -97,6 +100,10 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, onRu
       { ...step, options: { ...step.options, [field]: value } } : step));
   }
 
+  function rememberArtifact(data: ToolData) {
+    if (mounted.current && input === "images" && data.kind === "images") setComparison(data.files[0]);
+  }
+
   function setFiles(next: File[]) {
     if (input !== "text") onDraftChange({ kind: input, files: next });
   }
@@ -105,8 +112,9 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, onRu
     if (blocked || runningRef.current || !added.length) return;
     clearResult();
     const next = [...files, ...added];
-    if (next.length > MAX_FILES || next.reduce((total, file) => total + file.size, 0) > MAX_BYTES) {
-      setError("Choose up to 24 files with a total size of 60 MiB.");
+    const media = input === "audio" || input === "video";
+    if (next.length > (media ? 4 : MAX_FILES) || next.reduce((total, file) => total + file.size, 0) > (media ? 48 * 1024 * 1024 : MAX_BYTES)) {
+      setError(media ? "Choose up to four media files with a total size of 48 MiB." : "Choose up to 24 files with a total size of 60 MiB.");
       return;
     }
     setFiles(next);
@@ -156,7 +164,7 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, onRu
     const runInPage = async () => {
       try {
         const { runWorkflow } = await import("@/lib/runner");
-        const value = await runWorkflow(plan, data, (step) => { if (mounted.current) setProgress(step); });
+        const value = await runWorkflow(plan, data, (step) => { if (mounted.current) setProgress(step); }, rememberArtifact);
         finish(value);
       } catch (failure) {
         finish(undefined, failure instanceof Error ? failure.message : "The workflow could not finish.");
@@ -175,6 +183,7 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, onRu
       background.onmessage = (event: MessageEvent<WorkerReply>) => {
         const reply = event.data;
         if (reply.type === "progress") setProgress(reply.index);
+        else if (reply.type === "artifact") rememberArtifact(reply.artifact);
         else if (reply.type === "result") finish(reply.result);
         else if (reply.type === "error") finish(undefined, reply.message);
       };
@@ -240,7 +249,8 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, onRu
                     </div>}
                     {Object.entries(tool.fields).length > 0 && <div className="step-fields">{Object.entries(tool.fields).filter(([name]) =>
                       step.tool !== "imageResize" || (step.options.axis === "percent" ? name !== "width" : name !== "percent")).map(([name, field]) => (
-                      <label className="step-field" key={name}>
+                      <div className="setting" key={name}>
+                      <label className="step-field">
                         <span>{name === "width" && step.options.axis === "height" ? "Height in pixels" : field.label}</span>
                         {field.type === "select" ?
                           <select value={step.options[name]} onChange={(event) => changeOption(index, name, event.target.value)}>
@@ -261,6 +271,11 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, onRu
                               }
                             }} />}
                       </label>
+                      {field.type === "number" && (!field.optional || step.options[name] !== undefined || name === "percent") &&
+                        <input className="setting-range" type="range" min={field.min} max={field.max}
+                          aria-label={"Adjust " + field.label} value={Number(step.options[name] ?? field.default)}
+                          onChange={(event) => changeOption(index, name, Number(event.target.value))} />}
+                      </div>
                     ))}</div>}
                   </li>
                 );
@@ -293,7 +308,8 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, onRu
               }} onDragLeave={() => setDragging(false)} onDrop={drop}>
                 <UploadCloud size={27} strokeWidth={1.55} aria-hidden="true" />
                 <strong>Drop {kindLabels[input]} here</strong>
-                <span>{input === "images" ? "PNG, JPEG or WebP · " : ""}Up to 24 files, 60 MiB total</span>
+                <span>{input === "video" || input === "audio" ? "Up to four files, 48 MiB total" :
+                  (input === "images" ? "PNG, JPEG or WebP · " : "") + "Up to 24 files, 60 MiB total"}</span>
                 <button className="secondary-button" type="button" onClick={() => picker.current?.click()}>
                   <FilePlus2 size={16} aria-hidden="true" /> Choose files
                 </button>
@@ -316,6 +332,8 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, onRu
                   </div>
                 </li>)}
               </ul>}
+              {(input === "video" || input === "audio") && files[0] && <MediaPreview key={files[0].name + files[0].lastModified}
+                file={files[0]} kind={input} />}
             </>}
           </fieldset>
           <button className="run-button" type="button" disabled={running || blocked} onClick={() => void run()}>
@@ -341,7 +359,10 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, onRu
         </> : <div className="file-exports">
           {result.files.map((file, index) => <FileExport key={file.name + index} file={file} preview={result.kind === "images"} />)}
         </div>}
+        {(result.kind === "video" || result.kind === "audio") && result.files[0] &&
+          <MediaPreview file={result.files[0]} kind={result.kind} />}
       </div>}
+      {result && comparison && files[0] && <Comparison before={files[0]} after={comparison} />}
     </div>
   );
 }
