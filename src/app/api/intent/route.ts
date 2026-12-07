@@ -10,6 +10,10 @@ const input = z.strictObject({ prompt: z.string().trim().min(1).max(MAX_PROMPT) 
 const requestLimit = 4096;
 const calls: number[] = [];
 
+export function GET() {
+  return reply({ configured: Boolean(process.env.TYPESAFE_API_KEY?.trim()) });
+}
+
 function reply(body: object, status = 200) {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 }
@@ -81,7 +85,7 @@ export async function POST(request: Request) {
     }
   }
   try {
-    return reply({ plan: classifyLocal(prompt), source: "local", notice });
+    return reply({ plan: classifyLocal(prompt), source: "regex", notice });
   } catch (error) {
     return reply({ error: error instanceof Error ? error.message : "Couldn’t build a workflow." }, 422);
   }

@@ -1,0 +1,24 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { planWithModel } from "../src/lib/local-planner";
+
+test("local planner repairs invalid JSON once and validates the model response", async () => {
+  let attempts = 0;
+  const plan = await planWithModel("please make these 800 pixels wide", async (messages) => {
+    assert.match(messages[0].content, /imageResize.*width=/);
+    if (++attempts === 1) return "not json";
+    assert.match(messages.at(-1)!.content, /Validation failed/);
+    return '{"steps":[{"tool":"imageResize","options":{"width":800}}]}';
+  });
+  assert.equal(attempts, 2);
+  assert.equal(plan.steps[0].options.width, 800);
+});
+
+test("local planner rejects incompatible workflows after two attempts", async () => {
+  let attempts = 0;
+  await assert.rejects(planWithModel("merge the converted photos", async () => {
+    attempts++;
+    return '{"steps":[{"tool":"imageConvert"},{"tool":"pdfMerge"}]}';
+  }), /needs PDFs/);
+  assert.equal(attempts, 2);
+});

@@ -1,0 +1,65 @@
+import { planWithModel, type PlannerReply, type PlannerRequest } from "./local-planner";
+
+const model = "Qwen2.5-1.5B-Instruct-q4f16_1-MLC";
+const requests = new Set<number>();
+let engine: ReturnType<typeof loadEngine> | undefined;
+let latest = { progress: 0, text: "Preparing local AI…" };
+let queue: Promise<void> = Promise.resolve();
+let generating: { id: number; interrupt: () => void } | undefined;
+
+function send(message: PlannerReply) {
+  self.postMessage(message);
+}
+
+async function loadEngine() {
+  const gpu = (navigator as unknown as { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
+  if (!await gpu?.requestAdapter()) throw new Error("Local AI needs a WebGPU-capable browser and device.");
+  const { CreateMLCEngine, prebuiltAppConfig } = await import("@mlc-ai/web-llm");
+  return CreateMLCEngine(model, {
+    appConfig: { ...prebuiltAppConfig, cacheBackend: "indexeddb" },
+    initProgressCallback(report) {
+      latest = { progress: report.progress, text: report.progress >= 1 ? "Local AI ready" : "Downloading local AI…" };
+      for (const id of requests) send({ id, type: "progress", report: latest });
+    },
+  }, { context_window_size: 4096 });
+}
+
+self.onmessage = (event: MessageEvent<PlannerRequest | { cancel: number }>) => {
+  const message = event.data;
+  if ("cancel" in message) {
+    requests.delete(message.cancel);
+    if (generating?.id === message.cancel) generating.interrupt();
+    return;
+  }
+  const { id, prompt } = message;
+  requests.add(id);
+  send({ id, type: "progress", report: latest });
+  queue = queue.then(async () => {
+    if (!requests.has(id)) return;
+    let initialized = false;
+    try {
+      engine ??= loadEngine();
+      const active = await engine;
+      initialized = true;
+      if (!requests.has(id)) return;
+      generating = { id, interrupt: () => active.interruptGenerate() };
+      const plan = await planWithModel(prompt, async (messages) => {
+        if (!requests.has(id)) throw new Error("Planning was cancelled.");
+        const answer = await active.chat.completions.create({
+          messages, temperature: 0, max_tokens: 384, response_format: { type: "json_object" },
+        });
+        return answer.choices[0]?.message.content ?? "";
+      });
+      if (requests.has(id)) send({ id, type: "result", plan });
+    } catch (error) {
+      if (!initialized) engine = undefined;
+      if (requests.has(id)) send({
+        id, type: "error", unavailable: !initialized,
+        message: error instanceof Error ? error.message : "Local AI could not make a plan.",
+      });
+    } finally {
+      if (generating?.id === id) generating = undefined;
+      requests.delete(id);
+    }
+  });
+};

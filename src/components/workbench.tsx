@@ -39,12 +39,13 @@ function FileExport({ file, preview }: { file: File; preview: boolean }) {
   </div>;
 }
 
-export function Workbench({ initial, source, draft, onDraftChange, blocked }: {
+export function Workbench({ initial, source, draft, onDraftChange, blocked, onRun }: {
   initial: Plan;
   source: Source;
   draft?: ToolData;
   onDraftChange: (data: ToolData) => void;
   blocked: boolean;
+  onRun: () => void;
 }) {
   const [steps, setSteps] = useState(initial.steps);
   const [extraStep, setExtraStep] = useState<ToolId | "">("");
@@ -147,6 +148,7 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked }: {
     }
 
     const data: ToolData = textInput ? { kind: "text", text } : { kind: input, files };
+    onRun();
     runningRef.current = true;
     setRunning(true);
     setProgress(0);
@@ -213,7 +215,7 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked }: {
     <div className="workbench" data-layout={singleTool ? "single" : "chain"}>
       <div className="workbench-header">
         <h2 data-tool-heading tabIndex={-1}>{singleTool?.title ?? "Your workflow"}</h2>
-        {source === "jev" && <span className="source-label">Matched by Jev</span>}
+        {source !== "manual" && <span className="source-label">{source}</span>}
       </div>
       {singleTool && <p className="tool-description">{singleTool.description}</p>}
 

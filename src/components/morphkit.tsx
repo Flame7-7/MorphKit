@@ -4,6 +4,8 @@ import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import { ArrowDown, ChevronDown, Command, CornerDownLeft, Grid2X2, LockKeyhole, Sparkles, X } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { classifyLocal, examples } from "@/lib/intent";
+import type { PlannerProgress } from "@/lib/local-planner";
+import { planLocally, resetLocalPlanner } from "@/lib/planner-client";
 import type { ToolData } from "@/lib/runner";
 import { toolDetails, type ToolId } from "@/lib/tools";
 import { MAX_PROMPT, parsePlan, type Plan, type Source } from "@/lib/workflow";
@@ -22,6 +24,8 @@ export function MorphKit() {
   const [prompt, setPrompt] = useState("");
   const [active, setActive] = useState<Match>();
   const [draft, setDraft] = useState<ToolData>();
+  const [useAI, setUseAI] = useState(true);
+  const [plannerProgress, setPlannerProgress] = useState<PlannerProgress>();
   const [useJev, setUseJev] = useState(false);
   const [modeOpen, setModeOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -33,6 +37,8 @@ export function MorphKit() {
   const palette = useRef<HTMLDialogElement>(null);
   const mode = useRef<HTMLDivElement>(null);
   const pending = useRef<AbortController | null>(null);
+  const localRequest = useRef<{ query: string; task: Promise<Plan>; abort: AbortController } | null>(null);
+  const direct = useRef("");
   const query = prompt.trim();
   const waitingForMatch = Boolean(active && active.command !== query);
   const firstTool = active && toolDetails(active.plan.steps[0].tool);
@@ -64,19 +70,32 @@ export function MorphKit() {
   }, []);
 
   useEffect(() => {
-    if (!query) return;
+    if (!query || direct.current === query) return;
     const timeout = window.setTimeout(() => {
-      let next: Match;
       try {
-        next = makeMatch(query, classifyLocal(query), "local");
+        const next = makeMatch(query, classifyLocal(query), "regex");
+        setActive((previous) => previous?.command === query ? previous : next);
       } catch {
         setUnmatched(query);
-        return;
       }
-      setActive((previous) => previous?.command === query ? previous : next);
     }, 180);
-    return () => window.clearTimeout(timeout);
-  }, [query]);
+    const abort = new AbortController();
+    const local = window.setTimeout(() => {
+      if (!useAI || query.length < 3 || direct.current === query || localRequest.current?.query === query) return;
+      const task = planLocally(query, abort.signal, setPlannerProgress);
+      localRequest.current = { query, task, abort };
+      void task.then((plan) => {
+        if (!abort.signal.aborted) setActive(makeMatch(query, plan, "ai-local"));
+      }).catch(() => undefined).finally(() => {
+        if (!abort.signal.aborted) setPlannerProgress(undefined);
+      });
+    }, 550);
+    return () => {
+      window.clearTimeout(timeout);
+      window.clearTimeout(local);
+      abort.abort();
+    };
+  }, [query, useAI]);
 
   useEffect(() => {
     if (focusCount > 0) surface.current?.querySelector<HTMLElement>("[data-tool-heading]")?.focus();
@@ -109,6 +128,10 @@ export function MorphKit() {
 
   function changePrompt(value: string) {
     cancelRequest();
+    localRequest.current?.abort.abort();
+    localRequest.current = null;
+    direct.current = "";
+    setPlannerProgress(undefined);
     setPrompt(value);
     setNotice(undefined);
     if (!value.trim()) {
@@ -124,13 +147,14 @@ export function MorphKit() {
 
   function openExample(value: string) {
     changePrompt(value);
-    setActive(makeMatch(value, classifyLocal(value), "local"));
+    setActive(makeMatch(value, classifyLocal(value), "regex"));
     command.current?.focus();
   }
 
   function chooseTool(id: ToolId) {
     const title = toolDetails(id).title;
     changePrompt(title);
+    direct.current = title;
     setActive(makeMatch(title, parsePlan({ steps: [{ tool: id }] }), "manual"));
     palette.current?.close();
     setFocusCount((count) => count + 1);
@@ -138,28 +162,48 @@ export function MorphKit() {
 
   function openLocal() {
     try {
-      if (active?.command !== query) setActive(makeMatch(query, classifyLocal(query), "local"));
+      if (active?.command !== query) setActive(makeMatch(query, classifyLocal(query), "regex"));
       setFocusCount((count) => count + 1);
     } catch (error) {
       setNotice({ text: error instanceof Error ? error.message : "Couldn’t match a tool.", error: true });
     }
   }
 
-  async function askJev() {
+  async function resolveCommand() {
     const request = new AbortController();
     pending.current = request;
     setBusy(true);
     try {
+      if (useAI && direct.current !== query) {
+        const existing = localRequest.current;
+        const task = existing?.query === query ? existing.task : planLocally(query, request.signal, setPlannerProgress);
+        if (existing?.query !== query) localRequest.current = { query, task, abort: request };
+        const plan = await task.catch(() => undefined);
+        if (request.signal.aborted) return;
+        if (plan) {
+          setActive(makeMatch(query, plan, "ai-local"));
+          setFocusCount((count) => count + 1);
+          return;
+        }
+      }
+      if (!useJev) { openLocal(); return; }
+      const configuration = await fetch("/api/intent", { signal: request.signal, cache: "no-store" });
+      const { configured } = await configuration.json() as { configured?: boolean };
+      if (!configured) {
+        setNotice({ text: "Jev is unavailable here. Using the local parser." });
+        openLocal();
+        return;
+      }
       const response = await fetch("/api/intent", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ prompt: query }),
         signal: AbortSignal.any([request.signal, AbortSignal.timeout(6000)]),
       });
-      const answer = await response.json();
+      const answer = await response.json() as { plan?: unknown; source?: string; notice?: string };
       if (!response.ok) throw new Error("Jev could not resolve the request.");
       if (request.signal.aborted) return;
-      setActive(makeMatch(query, parsePlan(answer.plan), answer.source === "jev" ? "jev" : "local"));
+      setActive(makeMatch(query, parsePlan(answer.plan), answer.source === "jev" ? "jev" : "regex"));
       if (typeof answer.notice === "string") setNotice({ text: answer.notice });
       setFocusCount((count) => count + 1);
     } catch {
@@ -170,6 +214,7 @@ export function MorphKit() {
       if (pending.current === request) {
         pending.current = null;
         setBusy(false);
+        setPlannerProgress(undefined);
       }
     }
   }
@@ -178,8 +223,8 @@ export function MorphKit() {
     event.preventDefault();
     if (!query || busy) return;
     setNotice(undefined);
-    if (useJev) void askJev();
-    else openLocal();
+    if (active?.command === query && active.source !== "regex") openLocal();
+    else void resolveCommand();
   }
 
   return (
@@ -198,12 +243,20 @@ export function MorphKit() {
                 <ChevronDown size={14} aria-hidden="true" />
               </button>
               {modeOpen && <div className="mode-popover" id="mode-settings">
+                <label className="mode-option"><input type="checkbox" checked={useAI} onChange={(event) => {
+                  cancelRequest();
+                  localRequest.current?.abort.abort();
+                  localRequest.current = null;
+                  setPlannerProgress(undefined);
+                  setUseAI(event.target.checked);
+                  if (event.target.checked) resetLocalPlanner();
+                }} /> Use browser AI</label>
                 <label className="mode-option"><input type="checkbox" checked={useJev} onChange={(event) => {
                   cancelRequest();
                   setNotice(undefined);
                   setUseJev(event.target.checked);
                 }} /> Use TypeSafe Jev</label>
-                <p>Only commands submitted with Enter or Ask Jev go to TypeSafe. Your files and tool inputs stay here.</p>
+                <p>Browser AI downloads a model on first use. Jev receives a submitted command only if enabled, configured, and local AI cannot plan it.</p>
               </div>}
             </div>
           </div>
@@ -232,6 +285,10 @@ export function MorphKit() {
                 </button>
               </> : <kbd className="command-shortcut">Ctrl K</kbd>}
             </motion.form>
+            {plannerProgress && <div className="planner-progress" role="status">
+              <span>{plannerProgress.progress < 1 ? plannerProgress.text : "Planning on this device…"}</span>
+              {plannerProgress.progress < 1 && <progress max={1} value={plannerProgress.progress} aria-label="Local AI download" />}
+            </div>}
 
             <AnimatePresence initial={false}>
               {active && <motion.div className="morph-body" key="tool-body" layout="position"
@@ -240,7 +297,12 @@ export function MorphKit() {
                 <section aria-label="Workflow">
                   {waitingForMatch && unmatched === query && <p className="matching-note" role="status">Keep typing to update this tool.</p>}
                   <Workbench key={active.key} initial={active.plan} source={active.source}
-                    draft={draft} onDraftChange={setDraft} blocked={waitingForMatch} />
+                    draft={draft} onDraftChange={setDraft} blocked={waitingForMatch} onRun={() => {
+                      localRequest.current?.abort.abort();
+                      direct.current = query;
+                      cancelRequest();
+                      setPlannerProgress(undefined);
+                    }} />
                 </section>
               </motion.div>}
             </AnimatePresence>

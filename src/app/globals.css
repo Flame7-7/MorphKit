@@ -140,6 +140,8 @@ svg { flex-shrink: 0; vertical-align: middle; }
 .workbench-header h2:focus { outline-offset: 4px; }
 .tool-description { margin-top: 4px; color: var(--muted); font-size: 13px; }
 .source-label { color: #456642; font-weight: 800; font-size: 11px; white-space: nowrap; }
+.planner-progress { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 15px; color: var(--muted); font-size: 12px; }
+.planner-progress progress { width: min(150px, 40%); accent-color: #507949; }
 .matching-note { margin-bottom: 9px; color: var(--muted); font-size: 12px; }
 .surface-notice { padding: 0 16px 13px; }
 .notice {
