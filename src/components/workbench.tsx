@@ -6,11 +6,12 @@ import {
 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type DragEvent } from "react";
 import type { ToolData } from "@/lib/runner";
-import { accepts, kindLabels, toolDetails, toolIds, type ToolId } from "@/lib/tools";
+import { accepts, acceptsFiles, kindLabels, toolDetails, toolIds, type ToolId } from "@/lib/tools";
 import { MAX_BYTES, MAX_FILES, MAX_STEPS, MAX_TEXT, parsePlan, type Plan, type Source, type Step } from "@/lib/workflow";
 
 type WorkerReply =
   | { type: "progress"; index: number }
+  | { type: "artifact"; artifact: ToolData }
   | { type: "result"; result: ToolData }
   | { type: "error"; message: string };
 
@@ -161,7 +162,9 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, onRu
         finish(undefined, failure instanceof Error ? failure.message : "The workflow could not finish.");
       }
     };
-    if (typeof Worker === "undefined" || typeof OffscreenCanvas === "undefined" || typeof createImageBitmap === "undefined") {
+    const onPage = plan.steps.some(({ tool }) => tool === "imageBlurFaces" || tool === "imageOcr" || tool === "pdfText" ||
+      toolDetails(tool).input === "video");
+    if (onPage || typeof Worker === "undefined" || typeof OffscreenCanvas === "undefined" || typeof createImageBitmap === "undefined") {
       await runInPage();
       return;
     }
@@ -173,7 +176,7 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, onRu
         const reply = event.data;
         if (reply.type === "progress") setProgress(reply.index);
         else if (reply.type === "result") finish(reply.result);
-        else finish(undefined, reply.message);
+        else if (reply.type === "error") finish(undefined, reply.message);
       };
       background.onerror = () => {
         background.terminate();
@@ -235,19 +238,28 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, onRu
                       <button type="button" className="icon-button" aria-label={"Remove step " + (index + 1)}
                         onClick={() => updateSteps(steps.filter((_, position) => position !== index))}><X size={16} /></button>
                     </div>}
-                    {Object.entries(tool.fields).length > 0 && <div className="step-fields">{Object.entries(tool.fields).map(([name, field]) => (
+                    {Object.entries(tool.fields).length > 0 && <div className="step-fields">{Object.entries(tool.fields).filter(([name]) =>
+                      step.tool !== "imageResize" || (step.options.axis === "percent" ? name !== "width" : name !== "percent")).map(([name, field]) => (
                       <label className="step-field" key={name}>
                         <span>{name === "width" && step.options.axis === "height" ? "Height in pixels" : field.label}</span>
                         {field.type === "select" ?
                           <select value={step.options[name]} onChange={(event) => changeOption(index, name, event.target.value)}>
                             {field.values.map((value) => <option key={value} value={value}>{value}</option>)}
                           </select> :
-                          <input type={field.type === "number" ? "number" : "text"} value={step.options[name]}
+                          <input type={field.type === "number" ? "number" : "text"} value={step.options[name] ?? ""}
                             min={field.type === "number" ? field.min : undefined}
                             max={field.type === "number" ? field.max : undefined}
                             maxLength={field.type === "text" ? field.max : undefined}
-                            onChange={(event) => changeOption(index, name, field.type === "number" && event.target.value !== "" ?
-                              Number(event.target.value) : event.target.value)} />}
+                            onChange={(event) => {
+                              if (field.type === "number" && field.optional && !event.target.value) {
+                                const options = { ...step.options };
+                                delete options[name];
+                                updateSteps(steps.map((current, position) => position === index ? { ...current, options } : current));
+                              } else {
+                                changeOption(index, name, field.type === "number" && event.target.value !== "" ?
+                                  Number(event.target.value) : event.target.value);
+                              }
+                            }} />}
                       </label>
                     ))}</div>}
                   </li>
@@ -270,7 +282,7 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, onRu
                 onChange={(event) => { onDraftChange({ kind: "text", text: event.target.value }); clearResult(); }} />
             </> : <>
               <input ref={picker} className="sr-only" tabIndex={-1} type="file" aria-label="Select files" multiple
-                accept={input === "images" ? "image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" : input === "pdfs" ? "application/pdf,.pdf" : undefined}
+                accept={acceptsFiles[input]}
                 onChange={(event) => {
                   addFiles(Array.from(event.target.files ?? []));
                   event.target.value = "";

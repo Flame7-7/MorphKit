@@ -17,6 +17,11 @@ const examples = [
   ["pretty-print my JSON with four spaces", [{ tool: "jsonFormat", options: { indent: 4 } }]],
   ["make a QR code", [{ tool: "qrCode", options: {} }]],
   ["how long is this text?", [{ tool: "textCount", options: {} }]],
+  ["extract text from a scanned PDF and count the words", [{ tool: "pdfText", options: {} }, { tool: "textCount", options: {} }]],
+  ["remove the background, crop to a square, compress to 200KB, then zip it", [
+    { tool: "imageBackground", options: {} }, { tool: "imageCrop", options: { aspect: "1:1" } },
+    { tool: "imageCompress", options: { targetKB: 200 } }, { tool: "zipFiles", options: {} },
+  ]],
 ] as const;
 
 const system = [

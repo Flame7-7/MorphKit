@@ -6,6 +6,23 @@ import { classifyLocal, examples, stepFromClause } from "../src/lib/intent";
 import { runWorkflow } from "../src/lib/runner";
 import { parsePages, parsePlan } from "../src/lib/workflow";
 
+test("regex recognizes percentage resizing, OCR, portrait tools and video options", () => {
+  for (const prompt of ["resize to 50%", "make it half the size"]) {
+    assert.equal(classifyLocal(prompt).steps[0].options.percent, 50);
+    assert.equal(classifyLocal(prompt).steps[0].options.axis, "percent");
+  }
+  assert.equal(classifyLocal("800px wide").steps[0].options.width, 800);
+  assert.equal(classifyLocal("make it smaller").steps[0].tool, "imageCompress");
+  assert.equal(classifyLocal("extract text from pdf then count words").steps[0].tool, "pdfText");
+  assert.equal(classifyLocal("crop to square").steps[0].options.aspect, "1:1");
+  assert.equal(classifyLocal("blur faces").steps[0].tool, "imageBlurFaces");
+  assert.equal(classifyLocal("compress to 200KB").steps[0].options.targetKB, 200);
+  const clip = classifyLocal("trim video from 2s to 6s then extract audio as wav then zip it");
+  assert.deepEqual(clip.steps.map((step) => step.tool), ["videoTrim", "videoAudio", "zipFiles"]);
+  assert.deepEqual(clip.steps[0].options, { start: 2, end: 6 });
+  assert.throws(() => classifyLocal("trim video from 6s to 2s"), /end of the clip/);
+});
+
 test("local planner preserves workflow order and settings", () => {
   assert.deepEqual(classifyLocal(examples[0].prompt).steps, [
     { tool: "imageResize", options: { width: 1080, axis: "height" } },

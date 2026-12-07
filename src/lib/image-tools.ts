@@ -14,7 +14,7 @@ export function fileStem(name: string) {
   return name.replace(/\.[^.]+$/, "") || name;
 }
 
-function surface(width: number, height: number) {
+export function surface(width: number, height: number) {
   if (width > 8192 || height > 8192 || width * height > 32_000_000) {
     throw new Error("Images are limited to 8,192 pixels per side and 32 megapixels.");
   }
@@ -25,14 +25,14 @@ function surface(width: number, height: number) {
   return { canvas, drawing };
 }
 
-async function exportImage(canvas: HTMLCanvasElement | OffscreenCanvas, type: string, quality: number) {
+export async function exportImage(canvas: HTMLCanvasElement | OffscreenCanvas, type: string, quality: number) {
   const blob = "convertToBlob" in canvas ? await canvas.convertToBlob({ type, quality }) :
     await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
   if (!blob || blob.type !== type) throw new Error("This browser can’t export " + type.split("/")[1] + " images.");
   return blob;
 }
 
-async function decodeImage(file: File) {
+export async function decodeImage(file: File) {
   if (typeof createImageBitmap === "function") {
     const bitmap = await createImageBitmap(file);
     return { image: bitmap, width: bitmap.width, height: bitmap.height, release: () => bitmap.close() };
@@ -63,15 +63,30 @@ export async function renderImage(file: File, step: Step): Promise<File> {
     let type = originalType;
     let quality = 0.92;
     let rotation = 0;
+    let crop: { x: number; y: number; width: number; height: number } | undefined;
     if (step.tool === "imageResize") {
       const size = Number(step.options.width);
-      if (step.options.axis === "height") {
+      if (step.options.axis === "percent") {
+        const scale = Number(step.options.percent ?? 50) / 100;
+        width = Math.max(1, Math.round(width * scale));
+        height = Math.max(1, Math.round(height * scale));
+      } else if (step.options.axis === "height") {
         width = Math.max(1, Math.round(width * size / height));
         height = size;
       } else {
         height = Math.max(1, Math.round(height * size / width));
         width = size;
       }
+    }
+    if (step.tool === "imageCrop") {
+      const [horizontal, vertical] = String(step.options.aspect).split(":").map(Number);
+      const ratio = horizontal / vertical;
+      width = Math.max(1, Math.min(width, Math.round(height * ratio)));
+      height = Math.max(1, Math.min(height, Math.round(width / ratio)));
+      const origin = (dimension: number, cropSize: number, center: number) =>
+        Math.max(0, Math.min(dimension - cropSize, Math.round(dimension * center / 100 - cropSize / 2)));
+      crop = { x: origin(decoded.width, width, Number(step.options.centerX)),
+        y: origin(decoded.height, height, Number(step.options.centerY)), width, height };
     }
     if (step.tool === "imageConvert") type = "image/" + step.options.format;
     if (step.tool === "imageCompress") {
@@ -87,7 +102,8 @@ export async function renderImage(file: File, step: Step): Promise<File> {
     }
     drawing.translate(canvas.width / 2, canvas.height / 2);
     drawing.rotate(rotation * Math.PI / 180);
-    drawing.drawImage(decoded.image, -width / 2, -height / 2, width, height);
+    if (crop) drawing.drawImage(decoded.image, crop.x, crop.y, crop.width, crop.height, -width / 2, -height / 2, width, height);
+    else drawing.drawImage(decoded.image, -width / 2, -height / 2, width, height);
     if (step.tool === "imageGrayscale") {
       const pixels = drawing.getImageData(0, 0, canvas.width, canvas.height);
       for (let i = 0; i < pixels.data.length; i += 4) {
@@ -96,12 +112,31 @@ export async function renderImage(file: File, step: Step): Promise<File> {
       }
       drawing.putImageData(pixels, 0, 0);
     }
-    const blob = await exportImage(canvas, type, quality);
+    const limit = step.tool === "imageCompress" ? Number(step.options.targetKB ?? 0) * 1000 : 0;
+    const blob = limit ? await encodeToSize(canvas, type, limit) : await exportImage(canvas, type, quality);
     const extension = type === opaque ? "jpg" : type.split("/")[1];
     return new File([blob], fileStem(file.name) + "." + extension, { type });
   } finally {
     decoded.release();
   }
+}
+
+async function encodeToSize(canvas: HTMLCanvasElement | OffscreenCanvas, type: string, limit: number) {
+  let lo = 1;
+  let hi = 100;
+  let best: Blob | undefined;
+  while (lo <= hi) {
+    const middle = Math.floor((lo + hi) / 2);
+    const result = await exportImage(canvas, type, middle / 100);
+    if (result.size <= limit) {
+      best = result;
+      lo = middle + 1;
+    } else {
+      hi = middle - 1;
+    }
+  }
+  if (!best) throw new Error("This image cannot reach the target size at its current dimensions. Add a resize step first.");
+  return best;
 }
 
 export async function generateQr(text: string) {

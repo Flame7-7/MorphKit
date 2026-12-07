@@ -13,7 +13,7 @@ export function splitPrompt(prompt: string): string[] {
   const clauses = prompt.trim()
     .replace(/\bblack and white\b/gi, "grayscale")
     .replace(/\b(pngs?|jpe?gs?|webp|photos?|images?)\s+and\s+(?=(?:pngs?|jpe?gs?|webp|photos?|images?)\b)/gi, "$1 / ")
-    .split(/\s*(?:[;\n]+|,\s*(?:and\s+)?then\s+|\b(?:and then|then|and)\b|,(?=\s*(?:convert|compress|resize|rotate|merge|extract|zip|format|sort|encode|decode|hash|remove|download|generate|make)\b))\s*/i)
+    .split(/\s*(?:[;\n]+|,\s*(?:and\s+)?then\s+|\b(?:and then|then|and)\b|,(?=\s*(?:convert|compress|resize|rotate|merge|extract|zip|format|sort|encode|decode|hash|remove|download|generate|make|crop|blur|trim|ocr)\b))\s*/i)
     .map((clause) => clause.trim().replace(/^[,;\s]+|[,;.!\s]+$/g, ""))
     .filter(Boolean);
   if (!clauses.length) throw new Error("Describe a task to build a workflow.");
@@ -24,16 +24,28 @@ export function splitPrompt(prompt: string): string[] {
 function findTool(clause: string, context: string, previous?: ToolId): ToolId | undefined {
   const pdf = /\bpdfs?\b/i.test(clause) ||
     (!/\b(?:images?|photos?|pngs?|jpe?gs?|webp)\b/i.test(clause) &&
-      (previous ? /^pdf|^imagesToPdf/.test(previous) : /\bpdfs?\b/i.test(context)));
+      (previous ? /^(pdfMerge|pdfExtract|pdfRotate|imagesToPdf)$/.test(previous) : /\bpdfs?\b/i.test(context)));
+  const video = /\b(?:videos?|mp4|webm|mov|mkv|avi|m4v|gif)\b/i.test(clause) ||
+    /^(videoCompress|videoConvert|videoTrim)$/.test(previous ?? "");
   if (/^(?:how|why|what|when|where|who)\b|\b(?:don['’]t|do not|never|instead of)\b/i.test(clause)) return;
   if (/\b(?:zip|archive)\b/i.test(clause) && !/\b(?:unzip|extract|open|inspect)\b/i.test(clause)) return "zipFiles";
+  if (/\b(?:extract|pull|read|recognize|recognise|copy|get|convert)\b.*\b(?:text|words)\b|\bocr\b/i.test(clause) &&
+    (pdf || /\b(?:ocr|images?|photos?|scans?|screenshots?)\b/i.test(clause))) return pdf ? "pdfText" : "imageOcr";
+  if (/\b(?:remove|erase|cut out|delete)\b.*\bbackground\b|\btransparent background\b/i.test(clause)) return "imageBackground";
+  if (/\bblur\b.*\bfaces?\b/i.test(clause)) return "imageBlurFaces";
+  if (/\bcrop\b|\bmake\b.*\bsquare\b/i.test(clause)) return "imageCrop";
+  if (/\b(?:extract|rip|pull|save)\b.*\baudio\b|\bvideo\b.*\b(?:to|as)\s+(?:mp3|wav)\b/i.test(clause)) return "videoAudio";
+  if (video && /\b(?:trim|clip|cut)\b/i.test(clause)) return "videoTrim";
+  if (video && /\b(?:compress|shrink|smaller)\b/i.test(clause)) return "videoCompress";
+  if (/\b(?:to|as|into)\s+(?:an?\s+)?(?:mp4|webm|gif)\b/i.test(clause) ||
+    (video && /\bconvert\b/i.test(clause))) return "videoConvert";
   if (/\bqr(?:\s+code)?\b/i.test(clause) && !/\b(?:scan|read|decode)\b/i.test(clause)) return "qrCode";
   if (/\b(?:into|to)\s+(?:a\s+)?pdf\b/i.test(clause) && !/\b(?:word|docx?|xlsx?|powerpoint|pptx?|html|text|csv|json)\b/i.test(clause)) return "imagesToPdf";
   if (/\b(?:merge|combine|join)\b/i.test(clause) && pdf) return "pdfMerge";
   if (/\b(?:extract|keep|select)\b/i.test(clause) && (pdf || /\bpages?\b/i.test(clause))) return "pdfExtract";
   if (/\b(?:rotate|turn)\b/i.test(clause)) return pdf ? "pdfRotate" : "imageRotate";
-  if (/\b(?:resize|scale)\b|\bchange (?:the )?(?:image )?dimensions\b/i.test(clause)) return "imageResize";
-  if (/\b(?:compress|shrink|reduce (?:the )?file size)\b/i.test(clause) && !pdf) return "imageCompress";
+  if (/\b(?:resize|scale)\b|\bchange (?:the )?(?:image )?dimensions\b|\bhalf (?:the |its )?size\b|\d+\s*(?:px|pixels?)?\s*wide\b/i.test(clause)) return "imageResize";
+  if (/\b(?:compress|shrink|smaller|reduce (?:the )?file size)\b/i.test(clause) && !pdf) return "imageCompress";
   if (/\b(?:gr[ae]yscale|monochrome|desaturate)\b/i.test(clause)) return "imageGrayscale";
   if (/\b(?:to|as)\s+(?:a\s+)?(?:png|jpe?g|webp)\b|^(?:png|jpe?g|webp)$/i.test(clause)) return "imageConvert";
   if (/\b(?:word count|count (?:\w+ ){0,2}words|count (?:\w+ ){0,2}characters)\b/i.test(clause)) return "textCount";
@@ -55,7 +67,11 @@ export function stepFromClause(tool: ToolId, clause: string): Step {
     if (/\d\s*[x×]\s*\d/i.test(clause)) throw new Error("Give one target width or height so the image keeps its aspect ratio.");
     const height = /(?:\bheight\s+(?:of\s+|to\s+)?(\d+)|\b(\d+)\s*(?:px\s*)?(?:tall|high|p\b))/i.exec(clause);
     const size = /\b(\d+)(?:\s*(?:px|pixels?))?\b/i.exec(clause);
-    if (height) {
+    const percent = /\b(\d+)\s*(?:%|percent\b)/i.exec(clause);
+    if (percent || /\bhalf (?:the |its )?size\b/i.test(clause)) {
+      options.axis = "percent";
+      options.percent = percent ? Number(percent[1]) : 50;
+    } else if (height) {
       options.width = Number(height[1] ?? height[2]);
       options.axis = "height";
     } else if (size) {
@@ -69,6 +85,28 @@ export function stepFromClause(tool: ToolId, clause: string): Step {
   if (tool === "imageCompress") {
     const quality = /\b(\d+)\s*(?:%|percent\b)|\bquality\s*(?:of\s*|=\s*)?(\d+)/i.exec(clause);
     if (quality) options.quality = Number(quality[1] ?? quality[2]);
+    const target = /\b(\d+)\s*k(?:i)?b\b/i.exec(clause);
+    if (target) options.targetKB = Number(target[1]);
+  }
+  if (tool === "imageCrop") {
+    const aspect = /\b(\d{1,3})\s*[:/]\s*(\d{1,3})\b/.exec(clause);
+    if (aspect) options.aspect = aspect[1] + ":" + aspect[2];
+  }
+  if (tool === "videoConvert" || tool === "videoAudio") {
+    const format = /\b(?:to|as|into)\s+(?:an?\s+)?(mp4|webm|gif|mp3|wav)\b/i.exec(clause) ??
+      /\b(gif|mp3|wav|mp4|webm)\b\s*$/i.exec(clause);
+    if (format) options.format = format[1].toLowerCase();
+  }
+  if (tool === "videoTrim") {
+    const interval = /\b(\d+)\s*(?:s(?:ec(?:onds?)?)?)?\s*(?:to|[-–])\s*(\d+)/i.exec(clause);
+    if (interval) {
+      options.start = Number(interval[1]);
+      options.end = Number(interval[2]);
+    }
+  }
+  if (tool === "videoCompress") {
+    const height = /\b(\d+)p\b/i.exec(clause);
+    if (height) options.height = Number(height[1]);
   }
   if (tool === "pdfRotate" || tool === "imageRotate") {
     const degrees = /(-?\d+)\s*(?:°|degrees?\b)|\b(?:rotate|turn)(?:\s+\D+)?\s+(-?\d+)\b/i.exec(clause);

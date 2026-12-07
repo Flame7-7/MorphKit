@@ -36,8 +36,11 @@ export function parsePlan(value: unknown): Plan {
       throw new Error(title + " needs " + kindLabels[input] + " and cannot follow " +
         toolDetails(previous.tool).title.toLowerCase() + ".");
     }
-    const validators: Record<string, z.ZodType<string | number>> = Object.fromEntries(Object.entries(fields).map(([key, field]) => {
-      if (field.type === "number") return [key, z.number().int().min(field.min).max(field.max).default(field.default)];
+    const validators: Record<string, z.ZodType<string | number | undefined>> = Object.fromEntries(Object.entries(fields).map(([key, field]) => {
+      if (field.type === "number") {
+        const number = z.number().int().min(field.min).max(field.max);
+        return [key, field.optional ? number.optional() : number.default(field.default)];
+      }
       if (field.type === "select") return [key, z.string().refine((option) => field.values.includes(option)).default(field.default)];
       return [key, z.string().trim().min(1).max(field.max).default(field.default)];
     }));
@@ -49,7 +52,15 @@ export function parsePlan(value: unknown): Plan {
       throw new Error("Check " + (field?.label.toLowerCase() ?? "the settings") + " for " + title.toLowerCase() + "." + range);
     }
     if (step.tool === "pdfExtract") parsePages(String(options.data.pages));
-    return { tool: step.tool, options: options.data };
+    if (step.tool === "imageCrop" && !/^[1-9]\d{0,2}:[1-9]\d{0,2}$/.test(String(options.data.aspect))) {
+      throw new Error("Use an aspect ratio such as 1:1 or 16:9.");
+    }
+    if (step.tool === "videoTrim" && Number(options.data.end) <= Number(options.data.start)) {
+      throw new Error("The end of the clip must be after its start.");
+    }
+    const defined: Step["options"] = {};
+    for (const [name, value] of Object.entries(options.data)) if (value !== undefined) defined[name] = value;
+    return { tool: step.tool, options: defined };
   });
   return { steps };
 }

@@ -1,17 +1,17 @@
 import {
   Archive, ArrowDownAZ, Binary, Braces, CaseLower, CaseUpper, Contrast, FileImage, Files,
   Fingerprint, Image, ListFilter, ListOrdered, Maximize, QrCode, RotateCw, Scissors, Shrink,
-  FileText, CodeXml, Type, FolderClosed, LayoutGrid, Workflow, type LucideIcon,
+  FileText, CodeXml, Type, FolderClosed, LayoutGrid, Workflow, Crop, Scan, ScanFace, ScanText, Video, AudioLines, type LucideIcon,
 } from "lucide-react";
 import type { Category } from "@/lib/tools";
 
 const icons: Record<string, LucideIcon> = {
   Archive, ArrowDownAZ, Binary, Braces, CaseLower, CaseUpper, Contrast, FileImage, Files,
-  Fingerprint, Image, ListFilter, ListOrdered, Maximize, QrCode, RotateCw, Scissors, Shrink, Workflow,
+  Fingerprint, Image, ListFilter, ListOrdered, Maximize, QrCode, RotateCw, Scissors, Shrink, Workflow, Crop, Scan, ScanFace, ScanText, Video, AudioLines,
 };
 
 export const categoryIcons: Record<Category | "All tools", LucideIcon> = {
-  "All tools": LayoutGrid, Images: Image, PDF: FileText, Text: Type, Developer: CodeXml, Files: FolderClosed,
+  "All tools": LayoutGrid, Images: Image, PDF: FileText, Text: Type, Developer: CodeXml, Files: FolderClosed, Media: Video,
 };
 
 export function ToolIcon({ name, size = 20 }: { name: string; size?: number }) {

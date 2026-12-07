@@ -7,7 +7,9 @@
     "node": ">=22.18"
   },
   "scripts": {
+    "predev": "node scripts/prepare-runtime.mjs",
     "dev": "next dev --webpack --hostname 127.0.0.1",
+    "prebuild": "node scripts/prepare-runtime.mjs",
     "build": "next build --webpack && node scripts/offline-manifest.mjs",
     "start": "next start --hostname 127.0.0.1",
     "typecheck": "tsc --noEmit",

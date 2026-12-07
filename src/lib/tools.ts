@@ -1,9 +1,9 @@
-export const categories = ["Images", "PDF", "Text", "Developer", "Files"] as const;
+export const categories = ["Images", "PDF", "Text", "Developer", "Files", "Media"] as const;
 export type Category = (typeof categories)[number];
-export type Kind = "images" | "pdfs" | "text" | "files";
+export type Kind = "images" | "pdfs" | "text" | "files" | "video" | "audio";
 
 type Field = 
-  | { type: "number"; label: string; min: number; max: number; default: number }
+  | { type: "number"; label: string; min: number; max: number; default: number; optional?: boolean }
   | { type: "select"; label: string; values: readonly string[]; default: string }
   | { type: "text"; label: string; max: number; default: string };
 
@@ -26,10 +26,11 @@ const rotation = {
 
 export const tools = {
   imageResize: {
-    category: "Images", title: "Resize images", description: "Set a target width and keep the aspect ratio.", icon: "Maximize",
+    category: "Images", title: "Resize images", description: "Resize by width, height, or percentage while keeping the aspect ratio.", icon: "Maximize",
     input: "images", output: "images", fields: {
       width: { type: "number", label: "Width in pixels", min: 1, max: 8192, default: 1920 },
-      axis: { type: "select", label: "Resize by", values: ["width", "height"], default: "width" },
+      axis: { type: "select", label: "Resize by", values: ["width", "height", "percent"], default: "width" },
+      percent: { type: "number", label: "Scale (%)", min: 1, max: 400, default: 50, optional: true },
     },
   },
   imageConvert: {
@@ -37,9 +38,10 @@ export const tools = {
     input: "images", output: "images", fields: { format },
   },
   imageCompress: {
-    category: "Images", title: "Compress images", description: "Adjust JPEG or WebP quality to shrink images.", icon: "Shrink",
+    category: "Images", title: "Compress images", description: "Adjust JPEG or WebP quality or set a maximum output size in KB.", icon: "Shrink",
     input: "images", output: "images", fields: {
       quality: { type: "number", label: "Quality (%)", min: 1, max: 100, default: 75 },
+      targetKB: { type: "number", label: "Target KB (optional)", min: 1, max: 20000, default: 200, optional: true },
     },
   },
   imageRotate: {
@@ -49,6 +51,28 @@ export const tools = {
   imageGrayscale: {
     category: "Images", title: "Grayscale images", description: "Remove color while preserving transparency.", icon: "Contrast",
     input: "images", output: "images", fields: {},
+  },
+  imageCrop: {
+    category: "Images", title: "Crop images", description: "Crop around a center point to a ratio such as 1:1 or 16:9.", icon: "Crop",
+    input: "images", output: "images", fields: {
+      aspect: { type: "text", label: "Aspect ratio", max: 9, default: "1:1" },
+      centerX: { type: "number", label: "Horizontal center (%)", min: 0, max: 100, default: 50 },
+      centerY: { type: "number", label: "Vertical center (%)", min: 0, max: 100, default: 50 },
+    },
+  },
+  imageBackground: {
+    category: "Images", title: "Remove background", description: "Cut out a person and export a transparent PNG.", icon: "Scan",
+    input: "images", output: "images", fields: {},
+  },
+  imageBlurFaces: {
+    category: "Images", title: "Blur faces", description: "Detect faces and blur the areas around them.", icon: "ScanFace",
+    input: "images", output: "images", fields: {
+      strength: { type: "number", label: "Blur radius", min: 5, max: 80, default: 28 },
+    },
+  },
+  imageOcr: {
+    category: "Images", title: "Read text from images", description: "Recognize English text in images with OCR.", icon: "ScanText",
+    input: "images", output: "text", fields: {},
   },
   pdfMerge: {
     category: "PDF", title: "Merge PDFs", description: "Join PDFs in the order you add them.", icon: "Files",
@@ -63,6 +87,10 @@ export const tools = {
   pdfRotate: {
     category: "PDF", title: "Rotate PDF pages", description: "Rotate every page of each selected PDF.", icon: "RotateCw",
     input: "pdfs", output: "pdfs", fields: { rotation },
+  },
+  pdfText: {
+    category: "PDF", title: "Extract PDF text", description: "Read text, using English OCR on image-only pages.", icon: "ScanText",
+    input: "pdfs", output: "text", fields: {},
   },
   imagesToPdf: {
     category: "PDF", title: "Images to PDF", description: "Make a PDF with one image per page.", icon: "FileImage",
@@ -118,12 +146,45 @@ export const tools = {
     category: "Files", title: "Create ZIP", description: "Bundle files or the output of a workflow.", icon: "Archive",
     input: "files", output: "files", fields: {},
   },
+  videoCompress: {
+    category: "Media", title: "Compress video", description: "Re-encode as MP4 at a smaller resolution and a chosen quality.", icon: "Shrink",
+    input: "video", output: "video", fields: {
+      quality: { type: "number", label: "Compression (CRF)", min: 18, max: 40, default: 28 },
+      height: { type: "number", label: "Maximum height (px)", min: 144, max: 2160, default: 720 },
+    },
+  },
+  videoTrim: {
+    category: "Media", title: "Trim video", description: "Export the time range between a start and an end in seconds.", icon: "Scissors",
+    input: "video", output: "video", fields: {
+      start: { type: "number", label: "Start (seconds)", min: 0, max: 600, default: 0 },
+      end: { type: "number", label: "End (seconds)", min: 1, max: 600, default: 10 },
+    },
+  },
+  videoConvert: {
+    category: "Media", title: "Convert video", description: "Convert a video file to MP4, WebM, or an animated GIF.", icon: "Video",
+    input: "video", output: "video", fields: {
+      format: { type: "select", label: "Video format", values: ["mp4", "webm", "gif"], default: "mp4" },
+    },
+  },
+  videoAudio: {
+    category: "Media", title: "Extract audio", description: "Extract a video's audio as an MP3 or WAV file.", icon: "AudioLines",
+    input: "video", output: "audio", fields: {
+      format: { type: "select", label: "Audio format", values: ["mp3", "wav"], default: "mp3" },
+    },
+  },
 } as const satisfies Record<string, Tool>;
 
 export type ToolId = keyof typeof tools;
 export const toolIds = Object.keys(tools) as ToolId[];
 export const kindLabels: Record<Kind, string> = {
-  images: "images", pdfs: "PDFs", text: "text", files: "files",
+  images: "images", pdfs: "PDFs", text: "text", files: "files", video: "video", audio: "audio",
+};
+
+export const acceptsFiles: Partial<Record<Kind, string>> = {
+  images: "image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp",
+  pdfs: "application/pdf,.pdf",
+  video: "video/*,image/gif,.mp4,.webm,.mov,.m4v,.mkv,.avi,.gif",
+  audio: "audio/*,.mp3,.wav,.ogg,.m4a,.opus,.flac",
 };
 
 export function toolDetails(id: ToolId): Tool {
