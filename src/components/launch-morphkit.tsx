@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { ToolId } from "@/lib/tools";
 import type { MorphKit as Workspace } from "./morphkit";
-import { starterCommands } from "./starter-commands";
+import { CommandMark, StudioExamples, StudioHeader, StudioHero } from "./studio-chrome";
 
 type Action = "focus" | "tools" | "demo";
 
@@ -51,20 +51,22 @@ export function LaunchMorphKit({ total, tool }: { total: number; tool?: { id: To
     return <Loaded initialTool={tool?.id} initialCommand={command} activate={action} />;
   }
 
-  return <main className="workspace">
-    <form className="launch-form" onSubmit={(event) => { event.preventDefault(); start("focus"); }}>
+  return <main className="workspace" data-view={tool ? "tool" : "home"}>
+    <StudioHeader total={total} onBrowse={() => start("tools")} />
+    {!tool && <StudioHero onDemo={() => start("demo")} />}
+    <form className="command-form" onSubmit={(event) => { event.preventDefault(); start("focus"); }}>
       <label htmlFor="launch-command">Type what you want to do</label>
-      <input id="launch-command" aria-label="Describe a task" autoComplete="off" value={command || (tool?.title ?? "")}
-        placeholder="Resize images to 800px wide" maxLength={500}
-        onFocus={() => start("focus")} onChange={(event) => start("focus", event.target.value)} />
+      <div className="command-input">
+        <CommandMark />
+        <input id="launch-command" aria-label="Describe a task" autoComplete="off" value={command || (tool?.title ?? "")}
+          placeholder="Resize images to 800px wide" maxLength={500}
+          onFocus={() => start("focus")} onChange={(event) => start("focus", event.target.value)} />
+        <kbd className="command-key" aria-hidden="true">Ctrl K</kbd>
+      </div>
     </form>
     {tool ? <div className="launch-info"><h1>{tool.title}</h1><p>{tool.description}</p>
       {tool.examples.map((example) => <button type="button" key={example} onClick={() => start("focus", example)}>{example}</button>)}</div> :
-      <div className="launch-examples" aria-label="Example commands">
-        {starterCommands.map(([label, example]) => <button className="link-button" type="button" key={label} onClick={() => start("focus", example)}>{label}</button>)}
-        <button className="link-button" type="button" onClick={() => start("demo")}>Try the demo</button>
-      </div>}
-    <div className="workspace-links"><button type="button" className="link-button" aria-haspopup="dialog" onClick={() => start("tools")}>Browse all {total} tools</button></div>
+      <StudioExamples onExample={(example) => start("focus", example)} />}
     {error && <p role="alert">{error}</p>}
   </main>;
 }

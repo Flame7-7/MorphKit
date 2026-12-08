@@ -9,7 +9,7 @@ import type { ToolData } from "@/lib/runner";
 import { toolDetails, toolIds, type ToolId } from "@/lib/tools";
 import { MAX_PROMPT, parsePlan, type Plan, type Source } from "@/lib/workflow";
 import { commandSuggestions } from "./command-discovery";
-import { starterCommands } from "./starter-commands";
+import { CommandMark, StudioExamples, StudioHeader, StudioHero } from "./studio-chrome";
 import { readToolList, writeToolList } from "./tool-history";
 import { ToolPalette } from "./tool-palette";
 import { Workbench } from "./workbench";
@@ -344,7 +344,10 @@ export function MorphKit({ initialTool, initialCommand = "", activate }: {
     <p className="muted">Browser AI downloads an approximately 870 MB model on first use. Jev receives a submitted command only if enabled, configured, and local AI cannot plan it.</p>
   </details>;
 
-  return <main className="workspace">
+  const home = !active && !demoPlaying && !initialTool;
+  return <main className="workspace" data-view={home ? "home" : "tool"}>
+    <StudioHeader total={toolIds.length} onBrowse={() => showTools(palette.current)} />
+    {home && <StudioHero onDemo={() => void playDemo()} />}
     <section ref={surface} className="morph-surface" data-kind={firstTool?.input}
       data-state={chain ? "workflow" : active ? "tool" : "idle"} aria-label="Command and tools"
       onPointerDownCapture={(event) => {
@@ -362,6 +365,7 @@ export function MorphKit({ initialTool, initialCommand = "", activate }: {
       <form className="command-form" onSubmit={submit}>
         <label htmlFor="command">Type what you want to do</label>
         <div className="command-input">
+          <CommandMark />
           <input id="command" ref={command} aria-label="Describe a task" autoComplete="off" maxLength={MAX_PROMPT}
             aria-autocomplete="list" aria-controls={suggestions.length ? "command-suggestions" : undefined}
             aria-activedescendant={selected ? "suggestion-" + selected.key : undefined}
@@ -372,12 +376,12 @@ export function MorphKit({ initialTool, initialCommand = "", activate }: {
               if (!pointerOnControl.current || !surface.current?.contains(event.relatedTarget)) dismissSuggestions();
             }}
             onChange={(event) => { changePrompt(event.target.value); setShowSuggestions(true); }} onKeyDown={commandKey} />
-          {prompt && <>
+          {prompt ? <>
             <button className="clear-command" type="button" aria-label="Clear command" onClick={clear}>Clear</button>
-            <button type="submit" disabled={busy || demoPlaying || !query} aria-label={useJev ? "Ask Jev" : "Open tool"}>
+            <button className="command-submit" type="submit" disabled={busy || demoPlaying || !query} aria-label={useJev ? "Ask Jev" : "Open tool"}>
               {busy ? "Planning…" : useJev ? "Ask Jev" : "Open"}
             </button>
-          </>}
+          </> : <kbd className="command-key" aria-hidden="true">Ctrl K</kbd>}
         </div>
       </form>
       {suggestions.length > 0 && <>
@@ -411,16 +415,8 @@ export function MorphKit({ initialTool, initialCommand = "", activate }: {
           }}>{prompt}</button>)}
       </div>}
     </section>
-    {!active && !demoPlaying && <div className="launch-examples" aria-label="Example commands">
-      {starterCommands.map(([label, example]) => <button className="link-button" type="button" key={label} onClick={() => openExample(example)}>{label}</button>)}
-      <button className="link-button" type="button" onClick={() => void playDemo()}>Try the demo</button>
-    </div>}
-    {demoPlaying && <button type="button" className="link-button" onClick={clear}>Stop demo</button>}
-    <div className="workspace-links">
-      <button type="button" className="link-button" aria-haspopup="dialog" onClick={() => showTools(palette.current)}>
-        Browse all {toolIds.length} tools
-      </button>
-    </div>
+    {home && <StudioExamples onExample={openExample} />}
+    {demoPlaying && <button type="button" className="link-button demo-stop" onClick={clear}>Stop demo</button>}
     <ToolPalette dialog={palette} onChoose={chooseTool} recents={recents} settings={settings} />
   </main>;
 }
