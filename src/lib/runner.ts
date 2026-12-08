@@ -65,10 +65,12 @@ export async function runWorkflow(value: unknown, input: ToolData, onStep?: (ind
         data = { kind: "images", files };
       } else if (tool.category === "PDF") {
         data = { kind: "pdfs", files: await runPdf(step, data.files) };
-      } else {
+      } else if (data.kind === "images") {
         const result = [];
         for (const file of data.files) result.push(await renderImage(file, step));
         data = { kind: "images", files: result };
+      } else {
+        throw new Error("This operation is not available for " + kindLabels[data.kind] + ".");
       }
       if (index < steps.length - 1) validateData(data, true);
       onArtifact?.(data);

@@ -145,6 +145,30 @@ test("image rotation and grayscale preserve the expected dimensions and pixel va
   expect(output.slice(2)).toEqual([78, 78, 78, 255]);
 });
 
+test("an image filter chain keeps rounded transparency inside the ZIP", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("textbox", { name: "Describe a task" })
+    .fill("Sepia, round corners into a circle, add watermark 'MorphKit', zip it");
+  await page.getByLabel("Select files").setInputFiles(await fixtureImage(page));
+  await page.getByRole("button", { name: "Run workflow" }).click();
+  const pending = page.waitForEvent("download");
+  await page.getByRole("link", { name: /morphkit.zip/ }).click();
+  const result = await pending;
+  const entries = unzipSync(await readFile((await result.path())!));
+  expect(Object.keys(entries)).toEqual(["source.png"]);
+  const encoded = Buffer.from(entries["source.png"]).toString("base64");
+  const output = await page.evaluate(async (value) => {
+    const image = await createImageBitmap(new Blob([Uint8Array.from(atob(value), (byte) => byte.charCodeAt(0))]));
+    const canvas = new OffscreenCanvas(image.width, image.height);
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Could not open the test canvas.");
+    context.drawImage(image, 0, 0);
+    return [image.width, image.height, context.getImageData(0, 0, 1, 1).data[3],
+      ...context.getImageData(10, 8, 1, 1).data];
+  }, encoded);
+  expect(output).toEqual([20, 20, 0, 119, 105, 82, 255]);
+});
+
 test("Jev without a key falls back without posting the command", async ({ page, request }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Local mode" }).click();

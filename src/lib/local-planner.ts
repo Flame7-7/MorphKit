@@ -12,11 +12,16 @@ export type PlannerReply =
 
 const examples = [
   ["resize images to 800px wide", [{ tool: "imageResize", options: { width: 800, axis: "width" } }]],
-  ["make a webp and zip it", [{ tool: "imageConvert", options: { format: "webp" } }, { tool: "zipFiles", options: {} }]],
+  ["sepia, round corners, add watermark 'MorphKit', zip it", [
+    { tool: "imageSepia", options: {} }, { tool: "imageRound", options: {} },
+    { tool: "imageWatermark", options: { text: "MorphKit" } }, { tool: "zipFiles", options: {} },
+  ]],
   ["join my PDFs, then turn the pages upside down", [{ tool: "pdfMerge", options: {} }, { tool: "pdfRotate", options: { rotation: "180" } }]],
-  ["pretty-print my JSON with four spaces", [{ tool: "jsonFormat", options: { indent: 4 } }]],
-  ["make a QR code", [{ tool: "qrCode", options: {} }]],
-  ["how long is this text?", [{ tool: "textCount", options: {} }]],
+  ["turn CSV into JSON and format it with four spaces", [{ tool: "csvToJson", options: {} }, { tool: "jsonFormat", options: { indent: 4 } }]],
+  ["find all email addresses, sort, join with commas", [
+    { tool: "textExtract", options: { kind: "emails" } }, { tool: "textSort", options: {} }, { tool: "textJoin", options: { separator: "comma" } },
+  ]],
+  ["trim the video from 2 to 6 seconds and make a GIF", [{ tool: "videoTrim", options: { start: 2, end: 6 } }, { tool: "videoConvert", options: { format: "gif" } }]],
   ["extract text from a scanned PDF and count the words", [{ tool: "pdfText", options: {} }, { tool: "textCount", options: {} }]],
   ["remove the background, crop to a square, compress to 200KB, then zip it", [
     { tool: "imageBackground", options: {} }, { tool: "imageCrop", options: { aspect: "1:1" } },
@@ -27,14 +32,13 @@ const examples = [
 const system = [
   "Translate the user's task into a MorphKit workflow. Output only a JSON object with steps, an array of " +
     "one to " + MAX_STEPS + " objects each containing tool (exact id) and options (an object).",
-  "Choose only listed operations in the requested order. Use defaults for unspecified settings. Never copy payloads or filenames into options. " +
+  "Use listed tools in order and omit unspecified options. Use explicitly requested watermark text. Never copy input payloads or filenames into options. " +
     "Each step must accept the previous output kind (files is universal). If unsupported return an empty steps array.",
   ...toolIds.map((id) => {
     const tool = toolDetails(id);
     const options = Object.entries(tool.fields).map(([name, field]) => name + "=" +
-      (field.type === "number" ? field.min + ".." + field.max + " integer" :
-        field.type === "select" ? field.values.join("|") : "text up to " + field.max) + " (default " + field.default + ")");
-    return id + " [" + tool.input + " → " + tool.output + "] " + tool.description + " " + options.join(", ");
+      (field.type === "number" ? field.min + ".." + field.max : field.type === "select" ? field.values.join("|") : "text≤" + field.max));
+    return id + " [" + tool.input + "→" + tool.output + "] " + tool.title + (options.length ? ": " + options.join(", ") : "");
   }),
   ...examples.map(([prompt, steps]) => JSON.stringify(prompt) + " → " + JSON.stringify({ steps })),
 ].join("\n");

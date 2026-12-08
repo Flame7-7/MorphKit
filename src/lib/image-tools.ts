@@ -49,6 +49,85 @@ export async function decodeImage(file: File) {
   }
 }
 
+function pixelate(pixels: ImageData, size: number) {
+  const { data, width, height } = pixels;
+  for (let top = 0; top < height; top += size) {
+    for (let left = 0; left < width; left += size) {
+      const bottom = Math.min(height, top + size);
+      const right = Math.min(width, left + size);
+      const count = (bottom - top) * (right - left);
+      let red = 0;
+      let green = 0;
+      let blue = 0;
+      let alpha = 0;
+      for (let y = top; y < bottom; y++) {
+        for (let x = left; x < right; x++) {
+          const index = (y * width + x) * 4;
+          const opacity = data[index + 3];
+          red += data[index] * opacity;
+          green += data[index + 1] * opacity;
+          blue += data[index + 2] * opacity;
+          alpha += opacity;
+        }
+      }
+      for (let y = top; y < bottom; y++) {
+        for (let x = left; x < right; x++) {
+          const index = (y * width + x) * 4;
+          data[index] = alpha ? red / alpha : 0;
+          data[index + 1] = alpha ? green / alpha : 0;
+          data[index + 2] = alpha ? blue / alpha : 0;
+          data[index + 3] = alpha / count;
+        }
+      }
+    }
+  }
+}
+
+function applyPixels(drawing: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D, width: number, height: number, step: Step) {
+  const pixels = drawing.getImageData(0, 0, width, height);
+  const { data } = pixels;
+  if (step.tool === "imagePixelate") {
+    pixelate(pixels, Number(step.options.size));
+  } else if (step.tool === "imageRound") {
+    const radius = Math.min(width, height) * Number(step.options.radius) / 100;
+    for (let y = 0; y < height; y++) {
+      const dy = Math.max(radius - y - 0.5, y + 0.5 - (height - radius), 0);
+      for (let x = 0; x < width; x++) {
+        const dx = Math.max(radius - x - 0.5, x + 0.5 - (width - radius), 0);
+        if (dx && dy) {
+          const coverage = Math.max(0, Math.min(1, radius + 0.5 - Math.hypot(dx, dy)));
+          data[(y * width + x) * 4 + 3] *= coverage;
+        }
+      }
+    }
+  } else {
+    const brightness = Number(step.options.brightness ?? 0) * 2.55;
+    const contrast = (1 + Number(step.options.contrast ?? 0) / 100) ** 2;
+    for (let i = 0; i < data.length; i += 4) {
+      const red = data[i];
+      const green = data[i + 1];
+      const blue = data[i + 2];
+      if (step.tool === "imageSepia") {
+        data[i] = .393 * red + .769 * green + .189 * blue;
+        data[i + 1] = .349 * red + .686 * green + .168 * blue;
+        data[i + 2] = .272 * red + .534 * green + .131 * blue;
+      } else if (step.tool === "imageInvert") {
+        data[i] = 255 - red;
+        data[i + 1] = 255 - green;
+        data[i + 2] = 255 - blue;
+      } else if (step.tool === "imageAdjust") {
+        data[i] = (red - 128) * contrast + 128 + brightness;
+        data[i + 1] = (green - 128) * contrast + 128 + brightness;
+        data[i + 2] = (blue - 128) * contrast + 128 + brightness;
+      } else {
+        const gray = .2126 * red + .7152 * green + .0722 * blue;
+        data[i] = data[i + 1] = data[i + 2] = gray;
+      }
+    }
+  }
+  drawing.putImageData(pixels, 0, 0);
+}
+
 export async function renderImage(file: File, step: Step): Promise<File> {
   let decoded: Awaited<ReturnType<typeof decodeImage>>;
   try {
@@ -89,6 +168,14 @@ export async function renderImage(file: File, step: Step): Promise<File> {
         y: origin(decoded.height, height, Number(step.options.centerY)), width, height };
     }
     if (step.tool === "imageConvert") type = "image/" + step.options.format;
+    if (step.tool === "imageRound") {
+      type = originalType === "image/webp" ? originalType : "image/png";
+      if (step.options.radius === 50) {
+        const edge = Math.min(width, height);
+        crop = { x: (width - edge) / 2, y: (height - edge) / 2, width: edge, height: edge };
+        width = height = edge;
+      }
+    }
     if (step.tool === "imageCompress") {
       type = originalType === opaque ? opaque : "image/webp";
       quality = Number(step.options.quality) / 100;
@@ -102,15 +189,30 @@ export async function renderImage(file: File, step: Step): Promise<File> {
     }
     drawing.translate(canvas.width / 2, canvas.height / 2);
     drawing.rotate(rotation * Math.PI / 180);
+    if (step.tool === "imageFlip") {
+      const vertical = step.options.direction === "vertical";
+      drawing.scale(vertical ? 1 : -1, vertical ? -1 : 1);
+    }
     if (crop) drawing.drawImage(decoded.image, crop.x, crop.y, crop.width, crop.height, -width / 2, -height / 2, width, height);
     else drawing.drawImage(decoded.image, -width / 2, -height / 2, width, height);
-    if (step.tool === "imageGrayscale") {
-      const pixels = drawing.getImageData(0, 0, canvas.width, canvas.height);
-      for (let i = 0; i < pixels.data.length; i += 4) {
-        const gray = Math.round(0.2126 * pixels.data[i] + 0.7152 * pixels.data[i + 1] + 0.0722 * pixels.data[i + 2]);
-        pixels.data[i] = pixels.data[i + 1] = pixels.data[i + 2] = gray;
-      }
-      drawing.putImageData(pixels, 0, 0);
+    if (step.tool === "imageGrayscale" || step.tool === "imageSepia" || step.tool === "imageInvert" ||
+      step.tool === "imageAdjust" || step.tool === "imagePixelate" || step.tool === "imageRound") {
+      applyPixels(drawing, canvas.width, canvas.height, step);
+    }
+    if (step.tool === "imageWatermark") {
+      const shortEdge = Math.min(width, height);
+      const fontSize = Math.max(1, Math.round(shortEdge * .05));
+      const inset = Math.max(1, Math.round(shortEdge * .035));
+      drawing.resetTransform();
+      drawing.globalAlpha = Number(step.options.opacity) / 100;
+      drawing.font = "600 " + fontSize + "px sans-serif";
+      drawing.fillStyle = "#fff";
+      drawing.shadowColor = "rgba(0, 0, 0, .9)";
+      drawing.shadowBlur = fontSize * .2;
+      drawing.shadowOffsetY = fontSize * .1;
+      drawing.textAlign = "right";
+      drawing.textBaseline = "bottom";
+      drawing.fillText(String(step.options.text), Math.max(1, width - inset), Math.max(1, height - inset), Math.max(1, width - inset * 2));
     }
     const limit = step.tool === "imageCompress" ? Number(step.options.targetKB ?? 0) * 1000 : 0;
     const blob = limit ? await encodeToSize(canvas, type, limit) : await exportImage(canvas, type, quality);

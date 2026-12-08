@@ -52,6 +52,46 @@ export const tools = {
     category: "Images", title: "Grayscale images", description: "Remove color while preserving transparency.", icon: "Contrast",
     input: "images", output: "images", fields: {},
   },
+  imageFlip: {
+    category: "Images", title: "Flip image", description: "Mirror pixels horizontally or vertically.", icon: "FlipHorizontal2",
+    input: "images", output: "images", fields: {
+      direction: { type: "select", label: "Direction", values: ["horizontal", "vertical"], default: "horizontal" },
+    },
+  },
+  imageSepia: {
+    category: "Images", title: "Sepia filter", description: "Apply a warm vintage tone.", icon: "Palette",
+    input: "images", output: "images", fields: {},
+  },
+  imageInvert: {
+    category: "Images", title: "Invert colors", description: "Create a color negative.", icon: "Contrast",
+    input: "images", output: "images", fields: {},
+  },
+  imageAdjust: {
+    category: "Images", title: "Adjust brightness and contrast", description: "Lighten, darken, or change contrast.", icon: "SlidersHorizontal",
+    input: "images", output: "images", fields: {
+      brightness: { type: "number", label: "Brightness", min: -100, max: 100, default: 0 },
+      contrast: { type: "number", label: "Contrast", min: -100, max: 100, default: 0 },
+    },
+  },
+  imagePixelate: {
+    category: "Images", title: "Pixelate image", description: "Replace detail with a mosaic of color blocks.", icon: "Grid2X2",
+    input: "images", output: "images", fields: {
+      size: { type: "number", label: "Block size (px)", min: 2, max: 100, default: 12 },
+    },
+  },
+  imageRound: {
+    category: "Images", title: "Round corners", description: "Make corners transparent or crop to a circle at 50%.", icon: "Circle",
+    input: "images", output: "images", fields: {
+      radius: { type: "number", label: "Radius (%)", min: 1, max: 50, default: 15 },
+    },
+  },
+  imageWatermark: {
+    category: "Images", title: "Add text watermark", description: "Stamp white text in the bottom-right corner.", icon: "Stamp",
+    input: "images", output: "images", fields: {
+      text: { type: "text", label: "Watermark text", max: 40, default: "MorphKit" },
+      opacity: { type: "number", label: "Opacity (%)", min: 5, max: 100, default: 70 },
+    },
+  },
   imageCrop: {
     category: "Images", title: "Crop images", description: "Crop around a center point to a ratio such as 1:1 or 16:9.", icon: "Crop",
     input: "images", output: "images", fields: {
@@ -116,6 +156,34 @@ export const tools = {
     category: "Text", title: "Sort lines", description: "Put lines in ascending alphabetical order.", icon: "ArrowDownAZ",
     input: "text", output: "text", fields: {},
   },
+  textTitleCase: {
+    category: "Text", title: "Title case", description: "Capitalize the start of each word.", icon: "CaseUpper", input: "text", output: "text", fields: {},
+  },
+  textReverse: {
+    category: "Text", title: "Reverse lines", description: "Reverse the order of lines.", icon: "ArrowDownUp", input: "text", output: "text", fields: {},
+  },
+  textRemoveEmpty: {
+    category: "Text", title: "Remove empty lines", description: "Drop lines containing only whitespace.", icon: "ListFilter", input: "text", output: "text", fields: {},
+  },
+  textTrim: {
+    category: "Text", title: "Clean whitespace", description: "Trim each line and collapse horizontal spaces.", icon: "AlignLeft", input: "text", output: "text", fields: {},
+  },
+  textSlug: {
+    category: "Text", title: "Slugify text", description: "Make a lowercase URL slug without diacritics.", icon: "Link2", input: "text", output: "text", fields: {},
+  },
+  textNumber: {
+    category: "Text", title: "Number lines", description: "Prefix each line with its line number.", icon: "ListOrdered", input: "text", output: "text", fields: {},
+  },
+  textExtract: {
+    category: "Text", title: "Extract matches", description: "Find unique emails, links, or numbers in text.", icon: "ScanText", input: "text", output: "text", fields: {
+      kind: { type: "select", label: "Find", values: ["emails", "links", "numbers"], default: "emails" },
+    },
+  },
+  textJoin: {
+    category: "Text", title: "Join lines", description: "Join lines on one line with a separator.", icon: "AlignLeft", input: "text", output: "text", fields: {
+      separator: { type: "select", label: "Separator", values: ["comma", "space", "pipe", "dash"], default: "comma" },
+    },
+  },
   jsonFormat: {
     category: "Developer", title: "Format JSON", description: "Validate and indent JSON for readability.", icon: "Braces",
     input: "text", output: "text", fields: {
@@ -125,6 +193,15 @@ export const tools = {
   jsonMinify: {
     category: "Developer", title: "Minify JSON", description: "Validate JSON and remove extra whitespace.", icon: "Braces",
     input: "text", output: "text", fields: {},
+  },
+  urlEncode: {
+    category: "Developer", title: "URL encode", description: "Percent-encode a URL component.", icon: "Link2", input: "text", output: "text", fields: {},
+  },
+  urlDecode: {
+    category: "Developer", title: "URL decode", description: "Decode percent escapes in text.", icon: "Link2", input: "text", output: "text", fields: {},
+  },
+  csvToJson: {
+    category: "Developer", title: "CSV to JSON", description: "Convert CSV rows to JSON objects using the headers.", icon: "Table2", input: "text", output: "text", fields: {},
   },
   base64Encode: {
     category: "Developer", title: "Encode Base64", description: "Encode UTF-8 text as Base64.", icon: "Binary",

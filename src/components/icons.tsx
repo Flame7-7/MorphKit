@@ -2,12 +2,14 @@ import {
   Archive, ArrowDownAZ, Binary, Braces, CaseLower, CaseUpper, Contrast, FileImage, Files,
   Fingerprint, Image, ListFilter, ListOrdered, Maximize, QrCode, RotateCw, Scissors, Shrink,
   FileText, CodeXml, Type, FolderClosed, LayoutGrid, Workflow, Crop, Scan, ScanFace, ScanText, Video, AudioLines, type LucideIcon,
+  FlipHorizontal2, Palette, SlidersHorizontal, Grid2X2, Circle, Stamp, ArrowDownUp, AlignLeft, Link2, Table2,
 } from "lucide-react";
 import type { Category } from "@/lib/tools";
 
 const icons: Record<string, LucideIcon> = {
   Archive, ArrowDownAZ, Binary, Braces, CaseLower, CaseUpper, Contrast, FileImage, Files,
   Fingerprint, Image, ListFilter, ListOrdered, Maximize, QrCode, RotateCw, Scissors, Shrink, Workflow, Crop, Scan, ScanFace, ScanText, Video, AudioLines,
+  FlipHorizontal2, Palette, SlidersHorizontal, Grid2X2, Circle, Stamp, ArrowDownUp, AlignLeft, Link2, Table2,
 };
 
 export const categoryIcons: Record<Category | "All tools", LucideIcon> = {
