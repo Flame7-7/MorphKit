@@ -1,84 +1,93 @@
 # MorphKit
 
-AI file toolbox that runs entirely in your browser. No uploads, no API keys.
+368 browser tools for files, text, media, and everyday calculations. Run a single tool or describe a workflow.
 
-> Demo GIF placeholder — command → portrait cutout → square crop → 200 KB → ZIP.
+Drop in files, paste text, or start a generator. Processing stays in the browser. A model download is optional, and the built-in tools need no API key.
 
-Click **Try the demo** to see the command card grow into a four-step workflow. MorphKit processes an included portrait, then shows a before-and-after slider and a ZIP download link.
+## Run locally
 
-- Plan multi-step workflows with a browser language model and edit the steps before running.
-- Remove portrait backgrounds, blur faces, crop, resize, or compress images to a maximum size.
-- Read printed English from images and scanned PDFs, or pull selectable text from PDFs.
-- Trim and compress video, convert it to GIF, MP4 or WebM, or extract MP3 and WAV audio.
-- Compare image results, scrub media previews, and send compatible outputs to the next tool.
+Use Node.js 22.18 or newer.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open [MorphKit on port 3000](http://127.0.0.1:3000/). Press **Ctrl+K** or **⌘K** to focus the command, or **/** to browse tools. Try **“Sepia, add watermark 'MorphKit', then zip it”** or choose **Try the demo** for a real portrait cutout, square crop, compression, and ZIP download.
+
+Each tool has its own page, such as [Text diff](http://127.0.0.1:3000/t/textDiff). Commands also support [query links](http://127.0.0.1:3000/?q=Format%20JSON). Set `MORPHKIT_SITE_URL` to your production origin for the sitemap and metadata.
+
+For offline use, run `npm run build` and `npm start`, then visit the production app over localhost or HTTPS. The service worker caches the app shell and local assets. Run tools that use large runtimes while connected to the app so their assets can be cached. The development server does not register the service worker.
+
+## Tool catalogue
+
+| Category | Tools | Examples |
+| --- | ---: | --- |
+| Images | 63 | Background removal, ICO, filters, sprites, animated GIF, and QR reading |
+| PDF | 27 | Page numbers, raster compression, N-up, OCR, and metadata |
+| Text | 55 | Case conversion, word frequency, cleanup, and line diff |
+| Developer | 59 | YAML and XML conversion, checksums, regex, and code formatting |
+| Files | 12 | ZIP, file hashes, renaming, and deduplication |
+| Media | 27 | Video frames, clip joining, volume, and waveform export |
+| Ciphers & Encodings | 19 | Morse, UTF-8 encodings, Caesar, and Vigenère |
+| Numbers & Calculators | 63 | Units, percentages, statistics, dates, and arithmetic |
+| Color | 15 | Channel conversion, contrast, and palettes |
+| Generators | 21 | UUIDs, QR codes, sample data, and calendar files |
+| Local AI | 7 | Summaries, grammar, tone, sentiment, keywords, outlines, and translation |
+| **Total** | **368** | |
+
+Create up to six compatible steps. In a two-input tool, paste both values with a line containing only `---` between them, or fill the two fields separately. Favorites and recents are stored on the current device when browser storage is available.
 
 ## How it works
 
-The command card shows an instant regex preview while a dedicated Web Worker loads or runs the Qwen2.5 1.5B instruct model through WebLLM. The model receives the tool registry and examples, returns JSON, and gets one retry on invalid output. Zod validates the settings and checks each step against the preceding output. The source badge shows `ai-local`, `jev`, or `regex`.
+- Each tool exports metadata and a runner from one file under `src/tools`. A generated registry lets the command interface read tool metadata and load implementations when needed.
+- The browser parser ranks aliases, keywords, and tool patterns. It uses the previous output and selected input kind to resolve nearby matches. Uncertain matches appear under **Did you mean…**.
+- The optional WebGPU planner uses BM25 to retrieve a shortlist, adds two examples per tool, and restricts its JSON to those IDs. It gets one repair attempt. Zod validates every plan and its input/output chain before execution. [WebLLM API reference](https://webllm.mlc.ai/docs/user/api_reference.html).
+- Browser AI downloads about 870 MB of model weights the first time it runs and caches them in IndexedDB. The seven Local AI tools share that model. The demo works with the bundled MODNet portrait model. [Quantized model manifest](https://huggingface.co/mlc-ai/Qwen2.5-1.5B-Instruct-q4f16_1-MLC/blob/main/tensor-cache.json).
+- If explicitly enabled, TypeSafe Jev is the hosted fallback after browser AI. Without a successful AI plan, the ranked browser parser provides the fallback. Only a submitted command can go to Jev. The tool input, files, and results stay local.
 
-WebLLM needs WebGPU and sufficient device memory. The first model download takes time, and WebLLM caches the weights in IndexedDB. If local AI cannot plan a command, MorphKit can use configured, explicitly enabled Jev on submission, then the regex planner. Regex also gives a quick preview during the cold start. The built-in demo uses its known command with the regex planner to keep the demonstration independent of the large language model download. Real MODNet inference removes the background.
+Workflows accept up to 24 input files and 60 MiB total, or up to four media files and 48 MiB. Text is capped at one million characters. Images are capped at 8,192 pixels per side and 32 megapixels. PDFs must be unencrypted. Raster PDF compression and grayscale flatten pages, which removes selectable text, forms, links, and accessibility tags. A small PDF can grow when rasterized.
 
-The runner processes files in the browser. Heavy runtimes load on demand. The production service worker stores the app shell and lazily fetched local assets. A tool's assets must be loaded at least once before using it offline. [WebLLM worker documentation](https://webllm.mlc.ai/docs/user/advanced_usage.html#using-workers).
+### Enable the optional Jev fallback
 
-## Run it
+Set `TYPESAFE_API_KEY` in `.env.local`, restart the app, and open **Browse all tools → Local mode → Use TypeSafe Jev**. The key stays on the server. Press Enter or choose **Ask Jev** to permit fallback for that command. [TypeSafe quick start](https://docs.typesafe.ai/introduction/quickstart).
 
-Use Node.js 22.18 or later.
+## Add a tool in five minutes
 
-~~~sh
-npm ci
-npm run dev
-~~~
+1. Copy the [tool template](docs/tool-template.ts.txt) to `src/tools/<category>/<toolId>.ts`. Match the file name to the tool ID.
+2. Give the tool a clear title, aliases, fields, input/output types, and at least three distinct example prompts. Add an input and expected result to examples that can run in the unit suite. Keep large dependencies inside a dynamic import in `run`.
+3. Run `npm run build:registry`, then `npm test` and `npm run eval:parser`. The development and production builds also regenerate the index.
+4. Open `/t/<toolId>` and run the tool with representative input.
 
-Open [MorphKit on port 3000](http://127.0.0.1:3000). Use **Ctrl+K** or **⌘K** to reach the command field, or press **/** to open the tool library. Try “Resize images to 1080p, convert to WebP, compress to 75%, then download as a ZIP.” The four steps appear in the command card while you type. Choose PNG, JPEG or WebP files, and run the workflow.
+## Verification
 
-For an offline-capable build, run the following commands. Visit it once while the app is reachable so the service worker can cache the full app. Use a modern browser on localhost or HTTPS. The development server does not register the service worker.
-
-~~~sh
-npm run build
-npm start
-~~~
-
-## Tools
-
-| Area | Operations |
-| --- | --- |
-| Images | Resize by width, height or percent, crop, remove portrait backgrounds, blur faces, OCR, convert PNG/JPEG/WebP, compress by quality or KB, rotate, grayscale |
-| PDF | Merge, extract selected pages or text, rotate pages, create a PDF from images |
-| Media | Compress or trim video, convert to MP4/WebM/GIF, extract MP3/WAV audio |
-| Text | Count words/characters/lines, uppercase, lowercase, deduplicate exact lines, sort lines |
-| Developer | Format and minify JSON, encode/decode UTF-8 Base64, compute a SHA-256 digest |
-| Files | Generate a PNG QR code, create a ZIP archive |
-
-Use “then” between steps. Use the tool library for direct access, and the **Steps** panel to adjust settings or add a compatible tool. Targeted image compression searches encoder quality for a result at or below the requested KB. Resize first when the target cannot be reached at the original dimensions. PDF extraction and merging copy pages. Document-level structures such as bookmarks may be lost.
-
-Workflows support up to six steps, 24 files, 60 MiB of input and one million characters of text. Video and audio workflows support up to four files and 48 MiB total. Canvas images are limited to 8,192 pixels per side and 32 megapixels, and background removal accepts up to 16 megapixels. PDFs must be unencrypted. Page editing supports up to 2,000 pages and text extraction supports up to 20. Face detection can miss faces, so review the results.
-
-## Use TypeSafe Jev
-
-Browser AI is the default. To enable the Jev fallback, obtain a key in the [TypeSafe console](https://console.typesafe.ai), copy `.env.example` to `.env.local`, and set `TYPESAFE_API_KEY`. Restart the server, open **Local mode**, and check **Use TypeSafe Jev**. The toggle applies to the current page session.
-
-The server uses the official TypeSafe JavaScript SDK and its Choice primitive to classify each clause against the tool registry in a single request. MorphKit derives settings locally from the command text, validates the steps and checks that the output of each step fits the next. Unsupported or uncertain decisions, missing credentials, timeouts and service errors fall back to the local parser. The server applies an in-process request limit. Put a publicly reachable Jev-enabled instance behind access controls and an appropriate shared rate limiter before exposing your API quota. [TypeSafe quick start](https://docs.typesafe.ai/introduction/quickstart), [Choice reference](https://docs.typesafe.ai/primitives/choice).
-
-Typing stays in the browser. Press Enter or choose **Ask Jev** to permit the fallback to send the current command if local AI cannot plan it and the server has a key. Files, tool input text, and results stay in the browser. Keep sensitive contents in the tool input area. The server reads the key from its environment.
-
-## Verify
-
-~~~sh
+```sh
 npm run typecheck
 npm test
 npm run build
+npm run eval:parser
+npm run check:bundle
 npx playwright install chromium
 npm run test:e2e
-~~~
+```
 
-Set `MORPHKIT_BROWSER_PATH` to use an installed Chromium executable. Set `MORPHKIT_TEST_PORT` if port 7312 is already in use. The production browser suite stubs language model and Jev responses. It runs real media processing, including portrait matting, OCR and video conversion.
+[Parser evaluation](docs/parser-eval.md) · [Bundle size](docs/bundle-size.md) · [Scope and verification limits](docs/verification-limits.md)
+
+Set `MORPHKIT_BROWSER_PATH` to use an installed Chromium executable and `MORPHKIT_TEST_PORT` to set a different port. The browser suite stubs planning responses and runs real browser processing for its image, PDF, media, and ZIP fixtures.
 
 ## Licensing and credits
 
-MorphKit uses the MIT license and has its own interface and implementations. ShapeShift inspired the intent-driven interface. Its repository is MIT-licensed. JellyKit inspired browser-local processing. Its public site and creator links did not provide a verifiable source license as of December 6, 2026, so the project contains no JellyKit code or assets. [ShapeShift license](https://raw.githubusercontent.com/anishfn/shapeshift/main/LICENSE), [JellyKit](https://jellykit.site/), [JellyKit author](https://www.abhinavjha.site/).
+MorphKit is MIT-licensed. ShapeShift inspired the command interface, and JellyKit inspired browser-local utilities. MorphKit contains its own implementations and design. [ShapeShift license](https://raw.githubusercontent.com/anishfn/shapeshift/main/LICENSE) · [JellyKit](https://jellykit.site/).
 
-The official TypeSafe JavaScript SDK package is MIT-licensed. Jev is accessed as a hosted service. Third-party package and font notices ship in their respective packages. [SDK license](https://github.com/typesafe-ai/typesafe-sdk-js/blob/main/LICENSE), [npm package](https://www.npmjs.com/package/@typesafe-ai/sdk).
+| Component | License |
+| --- | --- |
+| TypeSafe JavaScript SDK | MIT. [SDK repository](https://github.com/typesafe-ai/typesafe-sdk-js) |
+| WebLLM, Qwen2.5 1.5B, MODNet, BlazeFace, English tessdata_fast | Apache-2.0. Bundled model notices are under `public/models`. [Qwen model](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct) · [MODNet](https://huggingface.co/Xenova/modnet) · [English OCR data](https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0) |
+| PDF.js, Tesseract.js, MediaPipe, jsQR 1.4.0 | Apache-2.0. [PDF.js](https://github.com/mozilla/pdf.js) · [jsQR](https://github.com/cozmo/jsQR) |
+| js-yaml 5.5.0, fast-xml-parser 5.12.1, Marked 18.4.0 | MIT. [js-yaml](https://github.com/nodeca/js-yaml) · [fast-xml-parser](https://github.com/NaturalIntelligence/fast-xml-parser) · [Marked](https://github.com/markedjs/marked) |
+| Prettier 3.10.2, noble-hashes 2.0.1, gifenc 1.0.3 | MIT. [Prettier](https://github.com/prettier/prettier) · [noble-hashes](https://github.com/paulmillr/noble-hashes) · [gifenc](https://github.com/mattdesl/gifenc) |
+| Terser 5.44.1 | BSD-2-Clause. [Terser](https://github.com/terser/terser) |
+| Inter Variable 5.3.0 | SIL OFL 1.1, self-hosted through Fontsource. [Fontsource Inter](https://fontsource.org/fonts/inter) |
+| ffmpeg.wasm | MIT JavaScript wrapper. Its single-thread core incorporates FFmpeg and codec libraries under separate licenses, including GPL components. [Wrapper and build sources](https://github.com/ffmpegwasm/ffmpeg.wasm) · [FFmpeg licensing](https://ffmpeg.org/legal.html) |
 
-The generated demo portrait is a MorphKit asset. WebLLM uses the Apache-2.0 Qwen2.5 1.5B instruct weights in MLC format. The bundled MODNet ONNX weights, MediaPipe BlazeFace model, and English tessdata_fast weights are Apache-2.0. Their license copies are under `public/models`. [Qwen model](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct) · [MLC build](https://huggingface.co/mlc-ai/Qwen2.5-1.5B-Instruct-q4f16_1-MLC) · [MODNet](https://huggingface.co/Xenova/modnet) · [BlazeFace model card](https://storage.googleapis.com/mediapipe-assets/MediaPipe%20BlazeFace%20Model%20Card%20%28Short%20Range%29.pdf) · [English OCR data](https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0).
-
-The ffmpeg.wasm JavaScript wrapper is MIT. The single-thread core includes FFmpeg and codec libraries under their own licenses, including GPL components. PDF.js, Tesseract.js, and MediaPipe are Apache-2.0. [FFmpeg source and core build](https://github.com/ffmpegwasm/ffmpeg.wasm) · [FFmpeg legal information](https://ffmpeg.org/legal.html) · [PDF.js](https://github.com/mozilla/pdf.js) · [Tesseract.js](https://github.com/naptha/tesseract.js) · [MediaPipe](https://github.com/google-ai-edge/mediapipe).
+The bundled demo portrait is a MorphKit asset. Additional dependency notices are distributed with the relevant packages.

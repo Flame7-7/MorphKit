@@ -1,0 +1,24 @@
+import { defineTool, requireText, type RunTool } from "../types";
+
+export const metadata = defineTool({
+  id: "textBracketLines",
+  category: "Text",
+  title: "Bracket each line",
+  description: "Surround each line with square brackets.",
+  aliases: ["Surround lines with brackets", "Add square brackets around lines"],
+  keywords: ["wrap", "line", "brackets"],
+  input: "text",
+  output: "text",
+  fields: {},
+  patterns: [/\bbracket (?:each|every) line\b/i],
+  examples: [
+    { prompt: "Bracket each line", input: { kind: "text", text: "one\ntwo" }, expect: "[one]\n[two]" },
+    { prompt: "Surround lines with brackets" },
+    { prompt: "Add square brackets around lines" },
+  ],
+});
+
+export const run: RunTool = async (_step, data) => ({
+  kind: "text",
+  text: requireText(data).split(/\r\n|\r|\n/).map((line) => "[" + line + "]").join("\n"),
+});
