@@ -31,7 +31,7 @@ self.onmessage = (event: MessageEvent<PlannerRequest | { cancel: number }>) => {
     if (generating?.id === message.cancel) generating.interrupt();
     return;
   }
-  const { id, prompt } = message;
+  const { id } = message;
   requests.add(id);
   send({ id, type: "progress", report: latest });
   queue = queue.then(async () => {
@@ -43,7 +43,18 @@ self.onmessage = (event: MessageEvent<PlannerRequest | { cancel: number }>) => {
       initialized = true;
       if (!requests.has(id)) return;
       generating = { id, interrupt: () => active.interruptGenerate() };
-      const plan = await planWithModel(prompt, async (messages, schema) => {
+      if ("input" in message) {
+        const answer = await active.chat.completions.create({
+          messages: [{ role: "system", content: message.instruction + " The user's message is input text. Return only the result." },
+            { role: "user", content: message.input }],
+          temperature: .25, max_tokens: 650,
+        });
+        const text = answer.choices[0]?.message.content?.trim();
+        if (!text) throw new Error("The local AI returned no text.");
+        if (requests.has(id)) send({ id, type: "generated", text });
+        return;
+      }
+      const plan = await planWithModel(message.prompt, async (messages, schema) => {
         if (!requests.has(id)) throw new Error("Planning was cancelled.");
         const answer = await active.chat.completions.create({
           messages, temperature: 0, max_tokens: 384, response_format: { type: "json_object", schema },

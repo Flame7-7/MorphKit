@@ -1,5 +1,5 @@
 import { registry } from "../tools/registry.generated";
-import type { ToolData, ToolResult } from "../tools/types";
+import type { RunContext, ToolData, ToolResult } from "../tools/types";
 import { accepts, kindLabels, toolDetails } from "./tools";
 import { MAX_BYTES, MAX_FILES, MAX_TEXT, parsePlan } from "./workflow";
 
@@ -39,18 +39,19 @@ function validateData(data: ToolData, allowEmptyText = false) {
 }
 
 export async function runWorkflow(value: unknown, input: ToolData, onStep?: (index: number) => void,
-  onArtifact?: (data: ToolResult) => void): Promise<ToolResult> {
+  onArtifact?: (data: ToolResult) => void, context?: RunContext): Promise<ToolResult> {
   const { steps } = parsePlan(value);
   validateData(input);
   let data = input;
   let result: ToolResult | undefined;
   for (const [index, step] of steps.entries()) {
+    context?.signal?.throwIfAborted();
     const tool = toolDetails(step.tool);
     if (!accepts(tool.input, data.kind)) throw new Error(tool.title + " needs " + kindLabels[tool.input] + ".");
     onStep?.(index);
     try {
       const run = await registry[step.tool].run();
-      result = await run(step, data);
+      result = await run(step, data, context);
       if (result.kind !== tool.output) throw new Error("This tool returned an unexpected output type.");
       data = result;
       if (index < steps.length - 1) validateData(data, true);

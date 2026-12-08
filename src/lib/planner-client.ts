@@ -1,22 +1,24 @@
-import { parsePlan, type Plan } from "./workflow";
+import { parsePlan } from "./workflow";
 import type { PlannerProgress, PlannerReply, PlannerRequest } from "./local-planner";
 
 let worker: Worker | undefined;
 let serial = 0;
 let unavailable: string | undefined;
+type Request = { prompt: string } | { instruction: string; input: string };
+type Result = Extract<PlannerReply, { type: "result" | "generated" }>;
 
 export function resetLocalPlanner() {
   unavailable = undefined;
 }
 
-export async function planLocally(prompt: string, signal: AbortSignal, onProgress: (report: PlannerProgress) => void) {
+function requestFromWorker(request: Request, signal: AbortSignal, onProgress: (report: PlannerProgress) => void) {
   signal.throwIfAborted();
-  if (unavailable) throw new Error(unavailable);
+  if (unavailable) return Promise.reject(new Error(unavailable));
   worker ??= new Worker(new URL("./local-planner.worker.ts", import.meta.url), { name: "morphkit-local-planner" });
   const channel = worker;
   const id = ++serial;
 
-  return new Promise<Plan>((resolve, reject) => {
+  return new Promise<Result>((resolve, reject) => {
     let timeout: ReturnType<typeof setTimeout>;
     function cleanup() {
       clearTimeout(timeout);
@@ -47,14 +49,25 @@ export async function planLocally(prompt: string, signal: AbortSignal, onProgres
       if (reply.type === "error") {
         if (reply.unavailable) unavailable = reply.message;
         reject(new Error(reply.message));
-        return;
-      }
-      try { resolve(parsePlan(reply.plan)); } catch (error) { reject(error); }
+      } else resolve(reply);
     }
     channel.addEventListener("message", receive);
     channel.addEventListener("error", fail);
     signal.addEventListener("abort", abort, { once: true });
     timeout = setTimeout(fail, 240_000);
-    try { channel.postMessage({ id, prompt } satisfies PlannerRequest); } catch { fail(); }
+    try { channel.postMessage({ ...request, id } satisfies PlannerRequest); } catch { fail(); }
   });
+}
+
+export async function planLocally(prompt: string, signal: AbortSignal, onProgress: (report: PlannerProgress) => void) {
+  const result = await requestFromWorker({ prompt }, signal, onProgress);
+  if (result.type !== "result") throw new Error("The local model did not return a plan.");
+  return parsePlan(result.plan);
+}
+
+export async function transformLocally(instruction: string, input: string, signal: AbortSignal,
+  onProgress: (report: PlannerProgress) => void) {
+  const result = await requestFromWorker({ instruction, input }, signal, onProgress);
+  if (result.type !== "generated") throw new Error("The local model did not return text.");
+  return result.text;
 }

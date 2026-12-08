@@ -13,6 +13,7 @@ const clauseBreak = /[;\n]+|,\s*(?:and\s+)?then\s+|\b(?:and then|then|and)\b|,(?
 export function splitPrompt(prompt: string): string[] {
   if (prompt.length > MAX_PROMPT) throw new Error("Keep requests under " + MAX_PROMPT + " characters.");
   if (/(?:\b(?:and|then)|[;,])\s*$/i.test(prompt)) throw new Error("Finish the last step in the command.");
+  if (knownNames.has(tokenize(prompt).join(" "))) return [prompt.trim()];
   const searchable = prompt.replace(quotedText, (value) => "x".repeat(value.length))
     .replace(/\b(black|brightness|speed|find)(\s+)and(\s+)(?=white\b|contrast\b|distance\b|replace\b)/gi, "$1$2___$3")
     .replace(/\b(pngs?|jpe?gs?|webp|photos?|images?)(\s+)and(\s+)(?=(?:pngs?|jpe?gs?|webp|photos?|images?)\b)/gi, "$1$2___$3");
@@ -35,7 +36,8 @@ const stopWords = new Set("a an all as at and by do for give i in is it make me 
 const toSingular = (word: string) => word.length > 3 && /[^sui]s$/.test(word) ? word.slice(0, -1) : word;
 
 export function tokenize(text: string) {
-  return (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((word) => !stopWords.has(word)).map(toSingular);
+  return (text.toLowerCase().replace(/\b([az])\s*[-–]\s*([az])\b/g, "$1$2").match(/[\p{L}\p{N}]+/gu) ?? [])
+    .filter((word) => !stopWords.has(word)).map(toSingular);
 }
 
 function mentionedKind(text: string): Kind | undefined {
@@ -53,12 +55,14 @@ const searchIndex = toolIds.map((id) => {
   return { id, tool, names: [tool.title, ...tool.aliases].map((name) => tokenize(name)),
     keywords: new Set(tool.keywords.flatMap(tokenize)) };
 });
+const knownNames = new Set(searchIndex.flatMap(({ names }) => names.map((name) => name.join(" "))));
 
 export function rankClause(clause: string, context = clause, preferred?: Kind): Candidate[] {
   const literal = clause.replace(quotedText, " ").trim();
   const terms = tokenize(literal);
   if (!terms.length || /\b(?:don['’]t|do not|never|instead of)\b/i.test(literal)) return [];
-  if (/^(?:how|why|what|when|where|who)\b/i.test(literal) && !/\b(?:count|percentage|percent|many|much)\b/i.test(literal)) return [];
+  if (/^(?:how|why|what|when|where|who)\b/i.test(literal) && !knownNames.has(terms.join(" ")) &&
+    !/\b(?:count|percentage|percent|many|much)\b/i.test(literal)) return [];
   const normalized = " " + terms.join(" ") + " ";
   const explicit = mentionedKind(literal);
   const available = explicit ?? preferred ?? mentionedKind(context);

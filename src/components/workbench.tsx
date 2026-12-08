@@ -7,6 +7,7 @@ import {
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useEffectEvent, useId, useRef, useState, type DragEvent } from "react";
 import type { ToolData, ToolResult } from "@/lib/runner";
+import { transformLocally } from "@/lib/planner-client";
 import { splitTextPair } from "@/tools/types";
 import { accepts, acceptsFiles, kindLabels, toolDetails, toolIds, type ToolId } from "@/lib/tools";
 import { MAX_BYTES, MAX_FILES, MAX_STEPS, MAX_TEXT, parsePlan, type Plan, type Source, type Step } from "@/lib/workflow";
@@ -64,6 +65,7 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, auto
   const [dragging, setDragging] = useState(false);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [toolProgress, setToolProgress] = useState<{ progress: number; text: string }>();
   const [result, setResult] = useState<ToolResult>();
   const [comparison, setComparison] = useState<File>();
   const [error, setError] = useState("");
@@ -72,6 +74,7 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, auto
   const picker = useRef<HTMLInputElement>(null);
   const compare = useRef<HTMLDivElement>(null);
   const worker = useRef<Worker | null>(null);
+  const runAbort = useRef<AbortController | null>(null);
   const mounted = useRef(true);
   const runningRef = useRef(false);
   const inputId = useId();
@@ -83,6 +86,7 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, auto
     return () => {
       mounted.current = false;
       worker.current?.terminate();
+      runAbort.current?.abort();
     };
   }, []);
 
@@ -161,6 +165,8 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, auto
     setResult(value);
     setError(reason ?? "");
     setRunning(false);
+    setToolProgress(undefined);
+    runAbort.current = null;
   }
 
   async function run() {
@@ -181,10 +187,15 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, auto
     runningRef.current = true;
     setRunning(true);
     setProgress(0);
+    const controller = new AbortController();
+    runAbort.current = controller;
     const runInPage = async () => {
       try {
         const { runWorkflow } = await import("@/lib/runner");
-        const value = await runWorkflow(plan, data, (step) => { if (mounted.current) setProgress(step); }, rememberArtifact);
+        const value = await runWorkflow(plan, data, (step) => { if (mounted.current) setProgress(step); }, rememberArtifact, {
+          signal: controller.signal, generateText: transformLocally,
+          onProgress: (report) => { if (mounted.current) setToolProgress(report); },
+        });
         finish(value);
       } catch (failure) {
         finish(undefined, failure instanceof Error ? failure.message : "The workflow could not finish.");
@@ -422,6 +433,10 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, auto
               steps.length > 1 ? "Run workflow" : "Run tool"}<ChevronRight className="run-arrow" size={16} aria-hidden="true" />
           </button>
           {running && <span className="sr-only" role="status">Running step {progress + 1} of {steps.length}</span>}
+          {running && toolProgress && <div className="planner-progress" role="status">
+            <span>{toolProgress.progress < 1 ? toolProgress.text : "Generating on this device…"}</span>
+            {toolProgress.progress < 1 && <progress max={1} value={toolProgress.progress} aria-label="AI model download" />}
+          </div>}
           {error && <p className="notice error" role="alert">{error}</p>}
         </div>
       </div>

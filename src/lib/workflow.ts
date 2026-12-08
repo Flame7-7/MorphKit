@@ -42,7 +42,9 @@ export function parsePlan(value: unknown): Plan {
         return [key, field.optional ? number.optional() : number.default(field.default)];
       }
       if (field.type === "select") return [key, z.string().refine((option) => field.values.includes(option)).default(field.default)];
-      return [key, z.string().trim().min(1).max(field.max).default(field.default)];
+      const text = z.string();
+      const normalized = field.preserveWhitespace ? text : text.trim();
+      return [key, normalized.min(field.allowEmpty ? 0 : 1).max(field.max).default(field.default)];
     }));
     const options = z.strictObject(validators).safeParse(step.options);
     if (!options.success) {

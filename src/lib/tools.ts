@@ -13,7 +13,7 @@ export const kindLabels: Record<Kind, string> = {
 };
 
 export const acceptsFiles: Partial<Record<Kind, string>> = {
-  images: "image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp",
+  images: "image/png,image/jpeg,image/webp,image/avif,image/gif,image/bmp,.png,.jpg,.jpeg,.webp,.avif,.gif,.bmp",
   pdfs: "application/pdf,.pdf",
   video: "video/*,image/gif,.mp4,.webm,.mov,.m4v,.mkv,.avi,.gif",
   audio: "audio/*,.mp3,.wav,.ogg,.m4a,.opus,.flac",

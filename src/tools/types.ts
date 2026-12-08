@@ -13,7 +13,7 @@ export type Options = Record<string, string | number>;
 export type Field =
   | { type: "number"; label: string; min: number; max: number; default: number; optional?: boolean }
   | { type: "select"; label: string; values: readonly string[]; default: string }
-  | { type: "text"; label: string; max: number; default: string };
+  | { type: "text"; label: string; max: number; default: string; preserveWhitespace?: boolean; allowEmpty?: boolean };
 
 type Example = { prompt: string; options?: Options; input?: ToolData; expect?: string };
 
@@ -36,7 +36,13 @@ export type ToolMetadata = {
   examples: readonly Example[];
 };
 
-export type RunTool = (step: Step, data: ToolData) => Promise<ToolResult>;
+export type RunContext = {
+  signal?: AbortSignal;
+  onProgress?: (report: { progress: number; text: string }) => void;
+  generateText?: (instruction: string, input: string, signal: AbortSignal,
+    progress: NonNullable<RunContext["onProgress"]>) => Promise<string>;
+};
+export type RunTool = (step: Step, data: ToolData, context?: RunContext) => Promise<ToolResult>;
 
 export const defineTool = (metadata: ToolMetadata): ToolMetadata => metadata;
 
