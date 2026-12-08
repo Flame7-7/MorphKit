@@ -11,10 +11,10 @@ const phrases = {
   imageInvert: ["Invert the colors", "Make a photo negative", "Invert this picture"],
   imageAdjust: ["Brighten by 30%", "Make it darker", "Increase contrast by 120%"],
   imagePixelate: ["Pixelate in 14 px blocks", "Pixelize the picture", "Turn it into a mosaic"],
-  imageRound: ["Round corners to 20%", "Make it circular", "Use rounded edges"],
+  imageRound: ["Round off the corners to 20%", "Make it circular", "Use rounded edges"],
   imageWatermark: ["Add watermark 'MorphKit'", "Watermark with Sample at 45% opacity", "Stamp the image with “Draft”"],
   textTitleCase: ["Title case", "Capitalize each word", "Make the heading title-case"],
-  textReverse: ["Reverse the lines", "Flip the lines", "Put the lines backwards"],
+  textReverse: ["Reverse the lines", "Flip the lines", "Reverse line order"],
   textRemoveEmpty: ["Remove blank lines", "Drop empty rows", "Delete whitespace-only lines"],
   textTrim: ["Trim the text", "Clean up whitespace", "Collapse repeated spaces"],
   textSlug: ["Slugify this", "Make a URL slug", "Turn this title into a slug"],
@@ -39,11 +39,14 @@ test("new parser options and quoting survive chained commands", () => {
     ["imageSepia", "imageRound", "imageWatermark", "zipFiles"]);
   assert.deepEqual(classifyLocal("Add watermark 'Red, white and blue' at 30% opacity then zip it").steps[0].options,
     { text: "Red, white and blue", opacity: 30 });
+  assert.deepEqual(classifyLocal("Watermark 'Never find emails at 30% opacity'").steps[0],
+    { tool: "imageWatermark", options: { text: "Never find emails at 30% opacity", opacity: 70 } });
   assert.equal(classifyLocal(phrases.imageFlip[2]).steps[0].options.direction, "vertical");
   assert.equal(classifyLocal(phrases.imageAdjust[0]).steps[0].options.brightness, 30);
   assert.equal(classifyLocal(phrases.imageAdjust[1]).steps[0].options.brightness, -25);
   assert.equal(classifyLocal(phrases.imageAdjust[2]).steps[0].options.contrast, 100);
   assert.equal(classifyLocal("contrast -40%").steps[0].options.contrast, -40);
+  assert.equal(classifyLocal("make the image 35% brighter").steps[0].options.brightness, 35);
   assert.equal(classifyLocal(phrases.imagePixelate[0]).steps[0].options.size, 14);
   assert.equal(classifyLocal(phrases.imageRound[1]).steps[0].options.radius, 50);
   assert.equal(classifyLocal(phrases.textExtract[1]).steps[0].options.kind, "links");

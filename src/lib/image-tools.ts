@@ -120,7 +120,7 @@ function applyPixels(drawing: CanvasRenderingContext2D | OffscreenCanvasRenderin
         data[i + 1] = (green - 128) * contrast + 128 + brightness;
         data[i + 2] = (blue - 128) * contrast + 128 + brightness;
       } else {
-        const gray = .2126 * red + .7152 * green + .0722 * blue;
+        const gray = Math.round(.2126 * red + .7152 * green + .0722 * blue);
         data[i] = data[i + 1] = data[i + 2] = gray;
       }
     }

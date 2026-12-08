@@ -32,13 +32,14 @@ export function splitPrompt(prompt: string): string[] {
 }
 
 function findTool(clause: string, context: string, previous?: ToolId): ToolId | undefined {
+  clause = clause.replace(quotedText, " ");
   const pdf = /\bpdfs?\b/i.test(clause) ||
     (!/\b(?:images?|photos?|pngs?|jpe?gs?|webp)\b/i.test(clause) &&
       (previous ? /^(pdfMerge|pdfExtract|pdfRotate|imagesToPdf)$/.test(previous) : /\bpdfs?\b/i.test(context)));
   const video = /\b(?:videos?|mp4|webm|mov|mkv|avi|m4v|gif)\b/i.test(clause) ||
     /^(videoCompress|videoConvert|videoTrim)$/.test(previous ?? "");
   if (/^(?:how|why|what|when|where|who)\b|\b(?:don['’]t|do not|never|instead of)\b/i.test(clause)) return;
-  if (/\b(?:reverse|flip)\b.*\blines\b|\blines\b.*\b(?:reverse|backwards)\b/i.test(clause)) return "textReverse";
+  if (/\b(?:reverse|flip)\b.*\b(?:lines|line order)\b|\blines\b.*\b(?:reverse|backwards)\b/i.test(clause)) return "textReverse";
   if (/\b(?:extract|find|pull|collect)\b.*\b(?:e-?mails?|links?|urls?|numbers?)\b/i.test(clause) &&
     !/\bpage numbers?\b/i.test(clause)) return "textExtract";
   if (/\b(?:join|merge|combine)\b.*\b(?:lines|with (?:commas?|spaces?|pipes?|dashes?))\b|\bcomma[- ]separated\b|\bone line\b/i.test(clause)) return "textJoin";
@@ -52,7 +53,7 @@ function findTool(clause: string, context: string, previous?: ToolId): ToolId | 
   if (/\b(?:remove|erase|cut out|delete)\b.*\bbackground\b|\btransparent background\b/i.test(clause)) return "imageBackground";
   if (/\bblur\b.*\bfaces?\b/i.test(clause)) return "imageBlurFaces";
   if (/\b(?:watermark|stamp)\b/i.test(clause)) return "imageWatermark";
-  if (/\b(?:round(?:ed)? corners|rounded|circle|circular)\b/i.test(clause)) return "imageRound";
+  if (/\b(?:round(?: off)? (?:the )?corners|rounded|circle|circular)\b/i.test(clause)) return "imageRound";
   if (/\b(?:flip|mirror)\b/i.test(clause)) return "imageFlip";
   if (/\b(?:sepia|vintage|retro)\b/i.test(clause)) return "imageSepia";
   if (/\b(?:invert|negative)\b/i.test(clause)) return "imageInvert";
@@ -97,7 +98,11 @@ const contrastWord = /\bcontrast\b/i;
 function adjustment(clause: string, word: RegExp) {
   const entry = word.exec(clause);
   if (!entry) return;
-  const amount = /([+-]?\d+)\s*(?:%|percent\b)/i.exec(clause.slice(entry.index + entry[0].length));
+  const percent = /([+-]?\d+)\s*(?:%|percent\b)/i;
+  const tail = clause.slice(entry.index + entry[0].length);
+  const head = clause.slice(0, entry.index);
+  const amount = percent.exec(tail) ??
+    (!brightnessWord.test(head) && !contrastWord.test(head) ? percent.exec(head) : null);
   const sign = /\b(?:darken|darker|lower|reduce|decrease|less)\b/i.test(clause) ? -1 : 1;
   return Math.min(100, Math.abs(Number(amount?.[1] ?? 25))) *
     (amount?.[1].startsWith("-") ? -1 : amount?.[1].startsWith("+") ? 1 : sign);
@@ -153,7 +158,7 @@ export function stepFromClause(tool: ToolId, clause: string): Step {
   if (tool === "imageWatermark") {
     const quoted = Array.from(clause.matchAll(quotedText))[0]?.slice(1).find((value) => value !== undefined);
     const written = /\b(?:watermark|stamp)\s+(?:with|saying)\s+(.+?)(?=\s+(?:at\s+)?\d+\s*%\s*opacity\b|$)/i.exec(clause);
-    const opacity = /\b(\d+)\s*(?:%|percent\b)\s*opacity\b/i.exec(clause);
+    const opacity = /\b(\d+)\s*(?:%|percent\b)\s*opacity\b/i.exec(clause.replace(quotedText, " "));
     if (quoted !== undefined) options.text = quoted.replace(/\\(["'\\])/g, "$1");
     else if (written) options.text = written[1].trim();
     if (opacity) options.opacity = Number(opacity[1]);
