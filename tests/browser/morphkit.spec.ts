@@ -334,3 +334,64 @@ test("a narrow viewport can reload offline and run a workflow after an invalid i
   await expect(page.getByLabel("Text result")).toHaveValue(Buffer.from('{\n  "working": true\n}').toString("base64"));
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
+
+test("at 360px the light theme, suggestions and tool palette work from the keyboard", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.goto("/");
+  const command = page.getByRole("textbox", { name: "Describe a task" });
+  const suggestions = page.getByRole("listbox", { name: "Command suggestions" });
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Watch the tool build itself.");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(243, 245, 235)");
+  await expect(command).toHaveAttribute("placeholder", "Resize images to 800px wide");
+  expect(await page.evaluate(() => getComputedStyle(document.body, "::before").animationName)).toBe("none");
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+
+  await command.fill("pixlate");
+  await expect(suggestions.getByRole("option", { name: /Pixelate image/ })).toBeVisible();
+  expect(await suggestions.getByRole("option").count()).toBeLessThanOrEqual(5);
+  await command.press("Escape");
+  await expect(suggestions).toBeHidden();
+  await expect(command).toHaveValue("pixlate");
+  await command.press("ArrowDown");
+  await expect(suggestions.getByRole("option", { selected: true })).toContainText("Pixelate");
+  await command.press("Enter");
+  await expect(page.getByRole("heading", { name: "Pixelate image" })).toBeFocused();
+  await expect(page.getByRole("heading", { level: 1 })).toBeHidden();
+
+  await page.keyboard.press("/");
+  const palette = page.getByRole("dialog", { name: "Tools" });
+  const search = palette.getByRole("searchbox");
+  await expect(search).toBeFocused();
+  await search.fill("CSV");
+  await search.press("ArrowDown");
+  const csv = palette.getByRole("button", { name: /CSV to JSON/i });
+  await expect(csv).toBeFocused();
+  await csv.press("Enter");
+  await expect(page.getByLabel("Input text")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+});
+
+test("image results offer a draggable comparison and a ZIP of all transformed files", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(7, 9, 12)");
+  await page.getByRole("textbox", { name: "Describe a task" }).fill("Invert colors");
+  const original = await fixtureImage(page);
+  await page.getByLabel("Select files").setInputFiles([original, { ...original, name: "other.png" }]);
+  await page.getByRole("button", { name: "Run tool" }).click();
+  const slider = page.getByRole("slider", { name: "Compare before and after" });
+  await expect(slider).toBeVisible();
+  await slider.focus();
+  await slider.press("ArrowRight");
+  await expect(slider).toHaveValue("57");
+  const box = await slider.boundingBox();
+  if (!box) throw new Error("The comparison slider has no bounds.");
+  await slider.scrollIntoViewIfNeeded();
+  await slider.click({ position: { x: Math.round(box.width * .73), y: Math.round(box.height / 2) } });
+  expect(Number(await slider.inputValue())).toBeGreaterThan(67);
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download all (ZIP)" }).click();
+  const file = await download;
+  expect(Object.keys(unzipSync(await readFile((await file.path())!)))).toEqual(["source.png", "other.png"]);
+});

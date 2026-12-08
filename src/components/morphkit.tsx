@@ -1,21 +1,23 @@
 "use client";
 
-import { AnimatePresence, motion, MotionConfig } from "motion/react";
+import { AnimatePresence, motion, MotionConfig, useReducedMotion } from "motion/react";
 import { ArrowDown, ChevronDown, Command, CornerDownLeft, Grid2X2, LockKeyhole, Play, Sparkles, X } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { classifyLocal, examples } from "@/lib/intent";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { classifyLocal } from "@/lib/intent";
 import { demoCommand, typeDemo } from "@/lib/demo";
 import type { PlannerProgress } from "@/lib/local-planner";
 import { planLocally, resetLocalPlanner } from "@/lib/planner-client";
 import type { ToolData } from "@/lib/runner";
-import { toolDetails, type ToolId } from "@/lib/tools";
+import { categories, toolDetails, type Category, type ToolId } from "@/lib/tools";
 import { MAX_PROMPT, parsePlan, type Plan, type Source } from "@/lib/workflow";
-import { Mark, ToolIcon } from "./icons";
+import { categoryIcons, Mark, ToolIcon } from "./icons";
+import { commandSuggestions, exampleCommands, useCommandPlaceholder } from "./command-discovery";
 import { ToolPalette } from "./tool-palette";
 import { Workbench } from "./workbench";
 
 type Match = { command: string; plan: Plan; source: Source; key: string };
 type Notice = { text: string; error?: boolean };
+const exampleFilters = ["All tools", ...categories] as const;
 
 function makeMatch(command: string, plan: Plan, source: Source): Match {
   return { command, plan, source, key: JSON.stringify(plan) };
@@ -35,10 +37,15 @@ export function MorphKit() {
   const [notice, setNotice] = useState<Notice>();
   const [unmatched, setUnmatched] = useState("");
   const [focusCount, setFocusCount] = useState(0);
+  const [commandFocused, setCommandFocused] = useState(false);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [highlighted, setHighlighted] = useState(-1);
+  const [exampleFilter, setExampleFilter] = useState<Category | "All tools">("All tools");
   const command = useRef<HTMLInputElement>(null);
   const surface = useRef<HTMLElement>(null);
   const palette = useRef<HTMLDialogElement>(null);
   const mode = useRef<HTMLDivElement>(null);
+  const pointerOnControl = useRef(false);
   const pending = useRef<AbortController | null>(null);
   const localRequest = useRef<{ query: string; task: Promise<Plan>; abort: AbortController } | null>(null);
   const direct = useRef("");
@@ -47,6 +54,10 @@ export function MorphKit() {
   const waitingForMatch = Boolean(active && active.command !== query);
   const firstTool = active && toolDetails(active.plan.steps[0].tool);
   const chain = Boolean(active && active.plan.steps.length > 1);
+  const placeholder = useCommandPlaceholder(commandFocused || Boolean(prompt));
+  const reducedMotion = useReducedMotion();
+  const suggestions = showSuggestions && !demoPlaying ? commandSuggestions(query) : [];
+  const selected = highlighted < 0 ? undefined : suggestions[highlighted];
 
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
@@ -148,6 +159,8 @@ export function MorphKit() {
     localRequest.current = null;
     direct.current = "";
     setPlannerProgress(undefined);
+    setShowSuggestions(false);
+    setHighlighted(-1);
     setPrompt(value);
     setNotice(undefined);
     if (!value.trim()) {
@@ -200,6 +213,42 @@ export function MorphKit() {
     setActive(makeMatch(title, parsePlan({ steps: [{ tool: id }] }), "manual"));
     palette.current?.close();
     setFocusCount((count) => count + 1);
+  }
+
+  function chooseSuggestion(item: ReturnType<typeof commandSuggestions>[number]) {
+    if (item.prompt) openExample(item.prompt);
+    else chooseTool(item.tool);
+  }
+
+  function dismissSuggestions() {
+    setShowSuggestions(false);
+    setHighlighted(-1);
+  }
+
+  function commandKey(event: ReactKeyboardEvent<HTMLInputElement>) {
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === "Escape" && !modeOpen) {
+      if (suggestions.length) {
+        event.preventDefault();
+        dismissSuggestions();
+      } else if (prompt) {
+        event.preventDefault();
+        clear();
+      }
+    }
+    if ((event.key === "ArrowDown" || event.key === "ArrowUp") && (suggestions.length || query)) {
+      const count = suggestions.length || commandSuggestions(query).length;
+      if (!count) return;
+      event.preventDefault();
+      setShowSuggestions(true);
+      const next = event.key === "ArrowDown" ? 1 : -1;
+      setHighlighted((index) => index < 0 ? (next > 0 ? 0 : count - 1) : (index + next + count) % count);
+    }
+    if (event.key === "Enter" && selected && !busy) {
+      event.preventDefault();
+      chooseSuggestion(selected);
+    }
+    if (event.key === "Tab") dismissSuggestions();
   }
 
   function openLocal() {
@@ -264,13 +313,15 @@ export function MorphKit() {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!query || busy || demoPlaying) return;
+    setShowSuggestions(false);
+    setHighlighted(-1);
     setNotice(undefined);
     if (active?.command === query && active.source !== "regex") openLocal();
     else void resolveCommand();
   }
 
   return (
-    <MotionConfig reducedMotion="user" transition={{ layout: { type: "spring", duration: 0.42, bounce: 0.16 } }}>
+    <MotionConfig reducedMotion="user" transition={{ layout: { type: "spring", stiffness: 320, damping: 30 } }}>
       <div className="app-shell">
         <header className="topbar">
           <button className="brand" type="button" onClick={clear}><Mark /> MorphKit</button>
@@ -305,19 +356,46 @@ export function MorphKit() {
         </header>
 
         <main className="stage">
-          <h1 className="sr-only">MorphKit browser tools</h1>
+          <AnimatePresence initial={false}>
+            {!active && !demoPlaying && <motion.div className="command-hero" key="hero"
+              initial={reducedMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: reducedMotion ? 0 : -12 }} transition={{ duration: reducedMotion ? 0 : .2 }}>
+              <p className="privacy-pill"><LockKeyhole size={13} aria-hidden="true" /> 100% in your browser. No uploads. No API keys.</p>
+              <h1>Type what you want. <span>Watch the tool build itself.</span></h1>
+              <p className="hero-copy">Edit images, work with PDFs, or chain several tools in one command.</p>
+            </motion.div>}
+          </AnimatePresence>
           <motion.section ref={surface} layout className="morph-surface" data-kind={firstTool?.input}
-            data-state={chain ? "workflow" : active ? "tool" : "idle"} aria-label="Command and tools">
+            data-state={chain ? "workflow" : active ? "tool" : "idle"} aria-label="Command and tools"
+            onPointerDownCapture={(event) => {
+              pointerOnControl.current = event.target instanceof Element &&
+                Boolean(event.target.closest("button, a, input, select, textarea"));
+            }}
+            onPointerUpCapture={() => { pointerOnControl.current = false; }}
+            onPointerCancelCapture={() => {
+              pointerOnControl.current = false;
+              if (document.activeElement !== command.current) dismissSuggestions();
+            }}
+            onClick={(event) => {
+              if (event.target instanceof Element && !event.target.closest("#command, .command-suggestions")) dismissSuggestions();
+            }}>
             <motion.form layout="position" className="command-form" onSubmit={submit}>
               <span className="command-glyph" data-category={firstTool?.category} aria-hidden="true">
                 {chain ? <ToolIcon name="Workflow" /> : firstTool ? <ToolIcon name={firstTool.icon} /> : <Command size={21} strokeWidth={1.7} />}
               </span>
               <label className="sr-only" htmlFor="command">Describe a task</label>
               <input id="command" ref={command} autoComplete="off" maxLength={MAX_PROMPT} value={prompt}
-                onChange={(event) => changePrompt(event.target.value)} placeholder="What do you want to do?"
-                onKeyDown={(event) => {
-                  if (event.key === "Escape" && !modeOpen && prompt) { event.preventDefault(); clear(); }
-                }} />
+                aria-autocomplete="list" aria-controls={suggestions.length ? "command-suggestions" : undefined}
+                aria-activedescendant={selected ? "suggestion-" + selected.key : undefined}
+                aria-describedby={suggestions.length ? "command-suggestion-hint" : undefined}
+                onFocus={() => setCommandFocused(true)}
+                onBlur={(event) => {
+                  setCommandFocused(false);
+                  // Keep a clicked control in place until the click reaches it.
+                  if (!pointerOnControl.current || !surface.current?.contains(event.relatedTarget)) dismissSuggestions();
+                }}
+                onChange={(event) => { changePrompt(event.target.value); setShowSuggestions(true); }}
+                placeholder={placeholder} onKeyDown={commandKey} />
               {prompt ? <>
                 <button className="icon-button clear-command" type="button" aria-label="Clear command" onClick={clear}><X size={18} /></button>
                 <button className="command-action" type="submit" disabled={busy || demoPlaying || !query}
@@ -327,6 +405,20 @@ export function MorphKit() {
                 </button>
               </> : <kbd className="command-shortcut">Ctrl K</kbd>}
             </motion.form>
+            {suggestions.length > 0 && <><span className="sr-only" id="command-suggestion-hint">
+              Use the arrow keys to browse suggestions and Enter to select.
+            </span><ul id="command-suggestions" className="command-suggestions"
+              role="listbox" aria-label="Command suggestions">
+              {suggestions.map((item, index) => {
+                const tool = toolDetails(item.tool);
+                return <li key={item.key} id={"suggestion-" + item.key} role="option" aria-selected={index === highlighted}
+                  onMouseDown={(event) => event.preventDefault()} onClick={() => chooseSuggestion(item)}>
+                  <span className="tool-icon" data-category={tool.category}><ToolIcon name={tool.icon} size={18} /></span>
+                  <span className="suggestion-copy"><strong>{item.label}</strong><small>{item.prompt ?? tool.description}</small></span>
+                  <span className="category-badge" data-category={tool.category}>{tool.category}</span>
+                </li>;
+              })}
+            </ul></>}
             {plannerProgress && <div className="planner-progress" role="status">
               <span>{plannerProgress.progress < 1 ? plannerProgress.text : "Planning on this device…"}</span>
               {plannerProgress.progress < 1 && <progress max={1} value={plannerProgress.progress} aria-label="Local AI download" />}
@@ -334,21 +426,10 @@ export function MorphKit() {
 
             <AnimatePresence initial={false}>
               {active && <motion.div className="morph-body" key="tool-body" layout="position"
-                initial={{ opacity: 0, y: -9 }} animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -7 }} transition={{ duration: 0.18 }}>
+                initial={{ opacity: 0, y: reducedMotion ? 0 : -9 }} animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: reducedMotion ? 0 : -7 }} transition={{ opacity: { duration: reducedMotion ? 0 : .18 } }}>
                 <section aria-label="Workflow">
                   {waitingForMatch && unmatched === query && <p className="matching-note" role="status">Keep typing to update this tool.</p>}
-                  {chain && <ol className="pipeline" aria-label="Matched steps">
-                    <AnimatePresence initial={false}>
-                      {active.plan.steps.map((step, index) => {
-                        const tool = toolDetails(step.tool);
-                        return <motion.li layout="position" key={step.tool + index} initial={{ opacity: 0, scale: .88 }}
-                          animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: .88 }} transition={{ duration: .17 }}>
-                          <ToolIcon name={tool.icon} size={14} />{tool.title}
-                        </motion.li>;
-                      })}
-                    </AnimatePresence>
-                  </ol>}
                   <Workbench key={active.key} initial={active.plan} source={active.source}
                     draft={draft} onDraftChange={setDraft} blocked={waitingForMatch || demoPlaying} autoRun={autoRun} onPinPlan={pinPlan} />
                 </section>
@@ -364,10 +445,22 @@ export function MorphKit() {
               <button type="button" className="demo-start" onClick={() => void playDemo()}>
                 <Play size={15} aria-hidden="true" />Try the demo
               </button>
-              <span>Try</span>
-              {examples.map((example) => <button type="button" key={example.label} onClick={() => openExample(example.prompt)}>
-                <ToolIcon name={example.icon} size={15} />{example.label}
-              </button>)}
+              <nav className="example-filters" aria-label="Example categories">
+                {exampleFilters.map((category) => <button type="button" key={category}
+                  data-category={category} aria-pressed={exampleFilter === category} onClick={() => setExampleFilter(category)}>
+                  {category === "All tools" ? "All examples" : category}
+                </button>)}
+              </nav>
+              <div className="example-chips">
+                {exampleCommands.filter((example) => exampleFilter === "All tools" ||
+                  toolDetails(example.tool).category === exampleFilter).map((example) => {
+                  const { category } = toolDetails(example.tool);
+                  const Icon = categoryIcons[category];
+                  return <button type="button" data-category={category} key={example.label} onClick={() => openExample(example.prompt)}>
+                    <Icon size={15} aria-hidden="true" />{example.label}
+                  </button>;
+                })}
+              </div>
             </div>}
             {demoPlaying && <button className="secondary-button" type="button" onClick={clear}>Stop demo</button>}
             {active && !demoPlaying && <div className="keyboard-hint"><kbd>Esc</kbd> clears the command

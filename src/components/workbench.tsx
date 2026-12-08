@@ -1,14 +1,16 @@
 "use client";
 
 import {
-  ArrowDown, ArrowUp, Check, ChevronRight, Clipboard, Download,
+  Archive, ArrowDown, ArrowUp, Check, ChevronRight, Clipboard, Download,
   File, FilePlus2, Play, Plus, UploadCloud, X,
 } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useEffectEvent, useId, useRef, useState, type DragEvent } from "react";
 import type { ToolData } from "@/lib/runner";
 import { accepts, acceptsFiles, kindLabels, toolDetails, toolIds, type ToolId } from "@/lib/tools";
 import { MAX_BYTES, MAX_FILES, MAX_STEPS, MAX_TEXT, parsePlan, type Plan, type Source, type Step } from "@/lib/workflow";
-import { Comparison, MediaPreview } from "./media-preview";
+import { Comparison, FileThumbnail, MediaPreview } from "./media-preview";
+import { ToolIcon } from "./icons";
 
 type WorkerReply =
   | { type: "progress"; index: number }
@@ -20,6 +22,12 @@ function fileSize(bytes: number) {
   if (bytes < 1024) return bytes + " B";
   if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KiB";
   return (bytes / (1024 * 1024)).toFixed(1) + " MiB";
+}
+
+function savedPercent(before: File[], after: File[]) {
+  const beforeBytes = before.reduce((sum, file) => sum + file.size, 0);
+  const afterBytes = after.reduce((sum, file) => sum + file.size, 0);
+  return beforeBytes && afterBytes < beforeBytes ? Math.round((1 - afterBytes / beforeBytes) * 100) : 0;
 }
 
 function FileExport({ file, preview }: { file: File; preview: boolean }) {
@@ -59,6 +67,7 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, auto
   const [comparison, setComparison] = useState<File>();
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [zipping, setZipping] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const compare = useRef<HTMLDivElement>(null);
   const worker = useRef<Worker | null>(null);
@@ -66,6 +75,7 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, auto
   const runningRef = useRef(false);
   const inputId = useId();
   const outputId = useId();
+  const reducedMotion = useReducedMotion();
 
   useEffect(() => {
     mounted.current = true;
@@ -83,6 +93,9 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, auto
   const files = draft?.kind === input && draft.kind !== "text" ? draft.files : [];
   const singleTool = steps.length === 1 ? toolDetails(steps[0].tool) : undefined;
   const showSettings = !singleTool || Object.keys(singleTool.fields).length > 0;
+  const saved = result && result.kind !== "text" ? savedPercent(files, result.files) : 0;
+  const canDownloadZip = result && result.kind !== "text" &&
+    !(result.files.length === 1 && result.files[0].type === "application/zip");
 
   function clearResult() {
     setResult(undefined);
@@ -212,6 +225,27 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, auto
     }
   }
 
+  async function downloadZip(outputs: File[]) {
+    setZipping(true);
+    setError("");
+    try {
+      const { createZip } = await import("@/lib/file-tools");
+      const zip = await createZip(outputs);
+      const url = URL.createObjectURL(zip);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = zip.name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Couldn’t create a ZIP.");
+    } finally {
+      setZipping(false);
+    }
+  }
+
   const runDemo = useEffectEvent(() => { void run(); });
   useEffect(() => {
     if (autoRun) runDemo();
@@ -239,6 +273,24 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, auto
 
   return (
     <div className="workbench" data-layout={singleTool ? "single" : "chain"}>
+      {(running || result) && <progress className="run-progress" value={result ? steps.length : progress + .2}
+        max={steps.length} aria-label="Workflow progress" />}
+      {steps.length > 1 && <ol className="pipeline" aria-label="Matched steps">
+        <AnimatePresence initial={!reducedMotion}>
+          {steps.map((step, index) => {
+            const tool = toolDetails(step.tool);
+            const done = Boolean(result) || running && index < progress;
+            const current = running && index === progress;
+            return <motion.li layout="position" key={step.tool + index} data-category={tool.category}
+              data-step-state={done ? "done" : current ? "running" : "ready"} aria-current={current ? "step" : undefined}
+              initial={reducedMotion ? false : { opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }} transition={{ opacity: { duration: reducedMotion ? 0 : .16, delay: reducedMotion ? 0 : index * .035 } }}>
+              {done ? <Check size={14} aria-hidden="true" /> : <ToolIcon name={tool.icon} size={14} />}
+              {tool.title}{done && <span className="sr-only"> complete</span>}
+            </motion.li>;
+          })}
+        </AnimatePresence>
+      </ol>}
       <div className="workbench-header">
         <h2 data-tool-heading tabIndex={-1}>{singleTool?.title ?? "Your workflow"}</h2>
         {source !== "manual" && <span className="source-label">{source}</span>}
@@ -254,7 +306,8 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, auto
               {steps.map((step, index) => {
                 const tool = toolDetails(step.tool);
                 return (
-                  <li className="step" key={step.tool + "-" + index} aria-current={running && progress === index ? "step" : undefined}>
+                  <li className="step" key={step.tool + "-" + index} data-category={tool.category}
+                    aria-current={running && progress === index ? "step" : undefined}>
                     {!singleTool && <div className="step-header">
                       <span className="step-number">{index + 1}</span>
                       <strong>{tool.title}</strong>
@@ -319,7 +372,9 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, auto
               <div className="drop-zone" data-dragging={dragging} onDragOver={(event) => {
                 event.preventDefault();
                 if (!running && !blocked) setDragging(true);
-              }} onDragLeave={() => setDragging(false)} onDrop={drop}>
+              }} onDragLeave={(event) => {
+                if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDragging(false);
+              }} onDrop={drop}>
                 <UploadCloud size={27} strokeWidth={1.55} aria-hidden="true" />
                 <strong>Drop {kindLabels[input]} here</strong>
                 <span>{input === "video" || input === "audio" ? "Up to four files, 48 MiB total" :
@@ -329,8 +384,9 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, auto
                 </button>
               </div>
               {files.length > 0 && <ul className="file-list">
-                {files.map((file, index) => <li key={index}>
-                  <File size={16} aria-hidden="true" /><span className="file-name" title={file.name}>{file.name}</span>
+                {files.map((file, index) => <li key={file.name + ":" + file.lastModified + ":" + index}>
+                  {input === "images" ? <FileThumbnail file={file} /> : <File size={16} aria-hidden="true" />}
+                  <span className="file-name" title={file.name}>{file.name}</span>
                   <small>{fileSize(file.size)}</small>
                   <div className="file-actions">
                     {files.length > 1 && <>
@@ -350,7 +406,7 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, auto
                 file={files[0]} kind={input} />}
             </>}
           </fieldset>
-          <button className="run-button" type="button" disabled={running || blocked} onClick={() => void run()}>
+          <button className="run-button" type="button" data-running={running} disabled={running || blocked} onClick={() => void run()}>
             <Play size={16} aria-hidden="true" />{running ? "Running step " + (progress + 1) + " of " + steps.length + "…" :
               steps.length > 1 ? "Run workflow" : "Run tool"}<ChevronRight className="run-arrow" size={16} aria-hidden="true" />
           </button>
@@ -361,7 +417,8 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, auto
       {singleTool && extend}
       {result && <div className="result-panel">
         <div className="panel-heading">
-          <h3><Check size={19} aria-hidden="true" /> Result</h3>
+          <h3><span className="result-check"><Check size={19} aria-hidden="true" /></span> Result</h3>
+          {saved > 0 && <span className="saved-badge" aria-label={saved + "% smaller"}>−{saved}%</span>}
           {result.kind === "text" && <button className="secondary-button" type="button" onClick={() => void copy(result.text)}>
             <Clipboard size={16} aria-hidden="true" /> {copied ? "Copied" : "Copy result"}
           </button>}
@@ -373,6 +430,10 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, auto
         </> : <div className="file-exports">
           {result.files.map((file, index) => <FileExport key={file.name + index} file={file} preview={result.kind === "images"} />)}
         </div>}
+        {canDownloadZip && <button className="secondary-button download-all" type="button" disabled={zipping}
+          onClick={() => void downloadZip(result.files)}>
+          <Archive size={17} aria-hidden="true" />{zipping ? "Creating ZIP…" : "Download all (ZIP)"}
+        </button>}
         {(result.kind === "video" || result.kind === "audio") && result.files[0] &&
           <MediaPreview file={result.files[0]} kind={result.kind} />}
       </div>}
