@@ -2,7 +2,7 @@ import { defineTool } from "../types";
 export { qr as run } from "../shared/legacy-runs";
 
 export const metadata = defineTool({
-  "id":"qrCode","category":"Files","title":"Generate QR code","description":"Turn a link or text into a scannable PNG.","icon":"QrCode",
+  "id":"qrCode","category":"Files","title":"Generate QR code","description":"Turn a link or text into a scannable PNG.",
   aliases: ["Make a QR code","Generate a QR"], keywords: ["generate","code"],
   input: "text", output: "images", fields: {},
   patterns: [/\bqr(?:\s+code)?\b/i],

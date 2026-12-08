@@ -2,13 +2,13 @@ import { MAX_PROMPT, MAX_STEPS, parsePlan, type Plan, type Step } from "./workfl
 import { accepts, toolDetails, toolIds, type Kind, type ToolId } from "./tools";
 
 export const examples = [
-  { label: "Images to ZIP", prompt: "Resize images to 1080p, convert to WebP, compress to 75%, then download as a ZIP.", icon: "Image" },
-  { label: "Merge PDFs", prompt: "Merge PDFs and rotate them 90 degrees.", icon: "Files" },
-  { label: "Format JSON", prompt: "Format JSON with 2 spaces.", icon: "Braces" },
+  { label: "Images to ZIP", prompt: "Resize images to 1080p, convert to WebP, compress to 75%, then download as a ZIP." },
+  { label: "Merge PDFs", prompt: "Merge PDFs and rotate them 90 degrees." },
+  { label: "Format JSON", prompt: "Format JSON with 2 spaces." },
 ] as const;
 
 const quotedText = /"((?:\\.|[^"\\])*)"|‘([^’]*)’|“([^”]*)”|(?<![\p{L}\p{N}])'((?:\\.|[^'\\])*)'/gu;
-const clauseBreak = /[;\n]+|,\s*(?:and\s+)?then\s+|\b(?:and then|then|and)\b|,(?=\s*(?:convert|compress|resize|rotate|merge|extract|find|zip|format|sort|encode|decode|hash|remove|download|generate|make|crop|blur|trim|ocr|flip|mirror|sepia|invert|adjust|brighten|lighten|darken|pixelate|pixelize|mosaic|round|add|watermark|stamp|title|capitalize|reverse|clean|slugify|number|join|csv|url)\b)/gi;
+const clauseBreak = /[;\n]+|,\s*(?:and\s+)?then\s+|\b(?:and then|then|and)\b|,/gi;
 
 export function splitPrompt(prompt: string): string[] {
   if (prompt.length > MAX_PROMPT) throw new Error("Keep requests under " + MAX_PROMPT + " characters.");
@@ -20,6 +20,10 @@ export function splitPrompt(prompt: string): string[] {
   const slices: string[] = [];
   let start = 0;
   for (const match of searchable.matchAll(clauseBreak)) {
+    if (match[0] === ",") {
+      const next = /^\s*(\p{L}+)/u.exec(searchable.slice(match.index + 1))?.[1].toLowerCase();
+      if (!next || !commandStarts.has(next)) continue;
+    }
     slices.push(prompt.slice(start, match.index));
     start = match.index + match[0].length;
   }
@@ -56,6 +60,11 @@ const searchIndex = toolIds.map((id) => {
     keywords: new Set(tool.keywords.flatMap(tokenize)) };
 });
 const knownNames = new Set(searchIndex.flatMap(({ names }) => names.map((name) => name.join(" "))));
+const commandStarts = new Set([
+  "blur", "download", "lighten", "darken", "ocr", "sepia", "stamp", "watermark", "zip",
+  ...searchIndex.flatMap(({ tool }) => [tool.title, ...tool.aliases]
+    .map((title) => title.match(/^\p{L}+/u)?.[0].toLowerCase() ?? "")),
+]);
 
 export function rankClause(clause: string, context = clause, preferred?: Kind): Candidate[] {
   const literal = clause.replace(quotedText, " ").trim();
@@ -64,7 +73,8 @@ export function rankClause(clause: string, context = clause, preferred?: Kind): 
   if (/^(?:how|why|what|when|where|who)\b/i.test(literal) && !knownNames.has(terms.join(" ")) &&
     !/\b(?:count|percentage|percent|many|much)\b/i.test(literal)) return [];
   const normalized = " " + terms.join(" ") + " ";
-  const explicit = mentionedKind(literal);
+  const detected = mentionedKind(literal);
+  const explicit = detected === "text" && (preferred === "pdfs" || preferred === "images") ? undefined : detected;
   const available = explicit ?? preferred ?? mentionedKind(context);
   const query = new Set(terms);
   const results: Candidate[] = [];

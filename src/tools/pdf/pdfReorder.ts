@@ -1,3 +1,4 @@
+import { selectedPages } from "../shared/catalog-options";
 import { defineTool, type RunTool } from "../types";
 
 export const metadata = defineTool({
@@ -10,6 +11,8 @@ export const metadata = defineTool({
   input: "pdfs",
   output: "pdfs",
   fields: {"pages":{"type":"text","label":"Page numbers or ranges","max":180,"default":"1"}},
+  parseOptions: selectedPages,
+  patterns: [/\b(?:reorder|arrange)\b.*\b(?:pdf )?pages?\b/i],
   examples: [{"prompt":"Reorder PDF pages"},{"prompt":"Arrange PDF pages"},{"prompt":"Set a PDF page sequence"}],
 });
 

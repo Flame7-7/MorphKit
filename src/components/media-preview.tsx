@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronsLeftRight, File as FileIcon } from "lucide-react";
 
 function useFileUrl(file: File) {
   const [current, setCurrent] = useState<{ file: File; url: string }>();
@@ -16,8 +15,7 @@ function useFileUrl(file: File) {
 export function FileThumbnail({ file }: { file: File }) {
   const url = useFileUrl(file);
   const [failed, setFailed] = useState(false);
-  return url && !failed ? <img className="file-thumbnail" src={url} alt="" onError={() => setFailed(true)} /> :
-    <FileIcon size={16} aria-hidden="true" />;
+  return url && !failed ? <img className="file-thumbnail" src={url} alt="" onError={() => setFailed(true)} /> : null;
 }
 
 export function Comparison({ before, after }: { before: File; after: File }) {
@@ -29,7 +27,7 @@ export function Comparison({ before, after }: { before: File; after: File }) {
     <div className="compare-image" style={{ "--split": position + "%" } as React.CSSProperties}>
       {original && <img src={original} alt="Original image" />}
       {result && <div className="compare-after"><img src={result} alt="Processed image" /></div>}
-      <div className="compare-divider" aria-hidden="true"><ChevronsLeftRight size={19} /></div>
+      <div className="compare-divider" aria-hidden="true" />
       <span className="compare-label after">After</span><span className="compare-label before">Before</span>
       <input className="compare-range" type="range" min={0} max={100} value={position} aria-label="Compare before and after"
         onChange={(event) => setPosition(Number(event.target.value))} />

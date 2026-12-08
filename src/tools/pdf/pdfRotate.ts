@@ -3,7 +3,7 @@ import { parseOptions } from "../shared/legacy-options";
 export { pdf as run } from "../shared/legacy-runs";
 
 export const metadata = defineTool({
-  "id":"pdfRotate","category":"PDF","title":"Rotate PDF pages","description":"Rotate every page of each selected PDF.","icon":"RotateCw",
+  "id":"pdfRotate","category":"PDF","title":"Rotate PDF pages","description":"Rotate every page of each selected PDF.",
   aliases: ["Rotate a PDF 90 degrees counterclockwise","Turn PDF pages upside down"], keywords: ["rotate","pages"],
   input: "pdfs", output: "pdfs", fields: {"rotation":{"type":"select","label":"Clockwise rotation","values":["90","180","270"],"default":"90"}},
   patterns: [/\b(?:rotate|turn)\b/i],

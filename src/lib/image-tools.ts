@@ -21,7 +21,7 @@ export function surface(width: number, height: number) {
   const canvas = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(width, height) :
     Object.assign(document.createElement("canvas"), { width, height });
   const drawing = canvas.getContext("2d");
-  if (!drawing) throw new Error("The browser could not create an image canvas.");
+  if (!drawing || !("drawImage" in drawing)) throw new Error("The browser could not create an image canvas.");
   return { canvas, drawing };
 }
 

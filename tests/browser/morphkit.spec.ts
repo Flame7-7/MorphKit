@@ -72,7 +72,7 @@ test("desktop command morphs into a working image pipeline and downloads a real 
   await command.fill("Resize images to 24 pixels then convert to WebP then compress to 65% then create a ZIP");
   await expect(surface.getByRole("heading", { name: "Your workflow" })).toBeVisible();
   await expect(command).toBeFocused();
-  expect(await surface.evaluate((node: HTMLElement) => node.offsetWidth)).toBeGreaterThan(idleWidth);
+  expect(await surface.evaluate((node: HTMLElement) => node.offsetWidth)).toBe(idleWidth);
   await expect(surface.getByText("source.png")).toBeVisible();
   await expect(page.getByLabel("Width in pixels", { exact: true })).toHaveValue("24");
   await expect(page.getByLabel("Quality (%)", { exact: true })).toHaveValue("65");
@@ -98,7 +98,7 @@ test("desktop command morphs into a working image pipeline and downloads a real 
 test("PDF and QR workspaces generate valid local files", async ({ page }) => {
   await page.goto("/");
   const palette = page.getByRole("dialog", { name: "Tools" });
-  const tools = page.getByRole("button", { name: "Tools", exact: true });
+  const tools = page.getByRole("button", { name: /^Browse all \d+ tools$/ });
   await tools.click();
   await expect(palette).toBeVisible();
   await page.keyboard.press("Escape");
@@ -171,7 +171,8 @@ test("an image filter chain keeps rounded transparency inside the ZIP", async ({
 
 test("Jev without a key falls back without posting the command", async ({ page, request }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Local mode" }).click();
+  await page.getByRole("button", { name: /^Browse all \d+ tools$/ }).click();
+  await page.getByText("Local mode", { exact: true }).click();
   await page.getByRole("checkbox", { name: "Use TypeSafe Jev" }).check();
   await page.keyboard.press("Escape");
   const requests: string[] = [];
@@ -197,7 +198,8 @@ test("explicitly enabled and configured Jev receives only the command after loca
     await route.fulfill({ json: { source: "jev", plan: { steps: [{ tool: "jsonFormat", options: { indent: 4 } }] } } });
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Local mode" }).click();
+  await page.getByRole("button", { name: /^Browse all \d+ tools$/ }).click();
+  await page.getByText("Local mode", { exact: true }).click();
   await page.getByRole("checkbox", { name: "Use TypeSafe Jev" }).check();
   await page.keyboard.press("Escape");
   await page.getByRole("textbox", { name: "Describe a task" }).fill("Format JSON");
@@ -341,15 +343,15 @@ test("at 360px the light theme, suggestions and tool palette work from the keybo
   await page.goto("/");
   const command = page.getByRole("textbox", { name: "Describe a task" });
   const suggestions = page.getByRole("listbox", { name: "Command suggestions" });
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Watch the tool build itself.");
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(243, 245, 235)");
+  await expect(page.getByText("Type what you want to do", { exact: true })).toBeVisible();
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await expect(command).toHaveAttribute("placeholder", "Resize images to 800px wide");
   expect(await page.evaluate(() => getComputedStyle(document.body, "::before").animationName)).toBe("none");
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 
   await command.fill("pixlate");
   await expect(suggestions.getByRole("option", { name: /Pixelate image/ })).toBeVisible();
-  expect(await suggestions.getByRole("option").count()).toBeLessThanOrEqual(5);
+  expect(await suggestions.getByRole("option").count()).toBeLessThanOrEqual(6);
   await command.press("Escape");
   await expect(suggestions).toBeHidden();
   await expect(command).toHaveValue("pixlate");
@@ -375,7 +377,7 @@ test("at 360px the light theme, suggestions and tool palette work from the keybo
 test("image results offer a draggable comparison and a ZIP of all transformed files", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/");
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(7, 9, 12)");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(18, 18, 18)");
   await page.getByRole("textbox", { name: "Describe a task" }).fill("Invert colors");
   const original = await fixtureImage(page);
   await page.getByLabel("Select files").setInputFiles([original, { ...original, name: "other.png" }]);
@@ -394,4 +396,90 @@ test("image results offer a draggable comparison and a ZIP of all transformed fi
   await page.getByRole("button", { name: "Download all (ZIP)" }).click();
   const file = await download;
   expect(Object.keys(unzipSync(await readFile((await file.path())!)))).toEqual(["source.png", "other.png"]);
+});
+
+test("a query deep link preloads and runs a calculator", async ({ page }) => {
+  await page.goto("/?q=Expression%20calculator");
+  await expect(page.getByRole("heading", { name: "Expression calculator" })).toBeVisible();
+  await page.getByLabel("Input text").fill("(2 + 3) ^ 2");
+  await page.getByRole("button", { name: "Run tool" }).click();
+  await expect(page.getByLabel("Text result")).toHaveValue("25");
+  await expect(page.getByRole("button", { name: "Copy result" })).toBeVisible();
+});
+
+test("dedicated pages publish metadata and accept a pasted text pair", async ({ page, request }) => {
+  const sitemap = await request.get("/sitemap.xml");
+  expect(await sitemap.text()).toContain("/t/textDiff");
+  await page.goto("/t/textDiff");
+  await expect(page).toHaveTitle("Text diff | MorphKit");
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", "Text diff | MorphKit");
+  await page.getByLabel("First input").fill("same\nold\n---\nsame\nnew");
+  await expect(page.getByLabel("Second input")).toHaveValue("same\nnew");
+  await page.getByRole("button", { name: "Run tool" }).click();
+  await expect(page.getByLabel("Text result")).toHaveValue("  same\n- old\n+ new");
+});
+
+test("a favorite remains pinned and recently opened tools survive a reload", async ({ page }) => {
+  await page.goto("/");
+  const browse = page.getByRole("button", { name: /^Browse all \d+ tools$/ });
+  const palette = page.getByRole("dialog", { name: "Tools" });
+  await browse.click();
+  const search = palette.getByRole("searchbox");
+  await search.fill("CSV to JSON");
+  const csv = palette.getByRole("listitem").filter({ hasText: "CSV to JSON" });
+  await csv.getByRole("button", { name: "Favorite" }).click();
+  await search.fill("Pixelate image");
+  await palette.getByRole("button", { name: "Pixelate image", exact: true }).click();
+  await page.reload();
+  await browse.click();
+  await expect(palette.getByRole("region", { name: "Favorites" }).getByRole("button", { name: "CSV to JSON" })).toBeVisible();
+  await expect(palette.getByRole("region", { name: "Recent tools" }).getByRole("button", { name: "Pixelate image" })).toBeVisible();
+});
+
+test("the new ICO and image GIF tools encode real downloadable bytes", async ({ page }) => {
+  await page.goto("/t/imageIco");
+  const fixture = await fixtureImage(page);
+  await page.getByLabel("Select files").setInputFiles(fixture);
+  await page.getByRole("button", { name: "Run tool" }).click();
+  let pending = page.waitForEvent("download");
+  await page.getByRole("link", { name: /source.ico/ }).click();
+  const icon = await readFile((await (await pending).path())!);
+  expect([...icon.subarray(0, 6)]).toEqual([0, 0, 1, 0, 1, 0]);
+  expect(icon.subarray(23, 26).toString()).toBe("PNG");
+
+  await page.goto("/t/imageGif");
+  await page.getByLabel("Select files").setInputFiles([fixture, { ...fixture, name: "other.png" }]);
+  await page.getByRole("button", { name: "Run tool" }).click();
+  pending = page.waitForEvent("download");
+  await page.getByRole("link", { name: /source.gif/ }).click();
+  const gif = await readFile((await (await pending).path())!);
+  expect(gif.subarray(0, 6).toString()).toBe("GIF89a");
+});
+
+test("PDF raster tools export a PNG and an image-only PDF", async ({ page }) => {
+  const pdf = await PDFDocument.create();
+  pdf.addPage([270, 180]).drawText("Raster fixture", { x: 20, y: 90, size: 22 });
+  const file = { name: "raster.pdf", mimeType: "application/pdf", buffer: Buffer.from(await pdf.save()) };
+  await page.goto("/t/pdfToImages");
+  await page.getByLabel("Select files").setInputFiles(file);
+  await page.getByRole("button", { name: "Run tool" }).click();
+  const rendered = page.getByRole("img", { name: "raster-page-1.png", exact: true });
+  await expectWorkflowResult(page, rendered, 12_000);
+
+  await page.goto("/t/pdfCompress");
+  await page.getByLabel("Select files").setInputFiles(file);
+  await page.getByRole("button", { name: "Run tool" }).click();
+  const pending = page.waitForEvent("download");
+  await page.getByRole("link", { name: /raster-rasterized.pdf/ }).click({ timeout: 15_000 });
+  const compressed = await PDFDocument.load(await readFile((await (await pending).path())!));
+  expect(compressed.getPages().map((page) => page.getSize())).toEqual([{ width: 270, height: 180 }]);
+});
+
+test("video frames use the local media engine and produce PNG files", async ({ page }) => {
+  await page.goto("/t/videoFrames");
+  await page.getByLabel("Select files").setInputFiles("tests/browser/fixtures/tones.webm");
+  await page.getByRole("button", { name: "Run tool" }).click();
+  const frame = page.getByRole("img", { name: "tones-frame-1.png", exact: true });
+  await expectWorkflowResult(page, frame, 26_000);
+  expect(await frame.evaluate((image: HTMLImageElement) => image.decode().then(() => image.naturalWidth))).toBeGreaterThan(1);
 });

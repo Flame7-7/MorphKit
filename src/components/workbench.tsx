@@ -1,10 +1,5 @@
 "use client";
 
-import {
-  Archive, ArrowDown, ArrowUp, Check, ChevronRight, Clipboard, Download,
-  File, FilePlus2, Play, Plus, UploadCloud, X,
-} from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useEffectEvent, useId, useRef, useState, type DragEvent } from "react";
 import type { ToolData, ToolResult } from "@/lib/runner";
 import { transformLocally } from "@/lib/planner-client";
@@ -12,7 +7,6 @@ import { splitTextPair } from "@/tools/types";
 import { accepts, acceptsFiles, kindLabels, toolDetails, toolIds, type ToolId } from "@/lib/tools";
 import { MAX_BYTES, MAX_FILES, MAX_STEPS, MAX_TEXT, parsePlan, type Plan, type Source, type Step } from "@/lib/workflow";
 import { Comparison, FileThumbnail, MediaPreview } from "./media-preview";
-import { ToolIcon } from "./icons";
 
 type WorkerReply =
   | { type: "progress"; index: number }
@@ -21,9 +15,9 @@ type WorkerReply =
   | { type: "error"; message: string };
 
 function fileSize(bytes: number) {
-  if (bytes < 1024) return bytes + " B";
-  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KiB";
-  return (bytes / (1024 * 1024)).toFixed(1) + " MiB";
+  if (bytes < 1000) return bytes + " B";
+  if (bytes < 1_000_000) return (bytes / 1000).toFixed(1) + " KB";
+  return (bytes / 1_000_000).toFixed(1) + " MB";
 }
 
 function savedPercent(before: File[], after: File[]) {
@@ -46,7 +40,7 @@ function FileExport({ file, preview }: { file: File; preview: boolean }) {
     {/* Image previews use local object URLs that never pass through Next’s image service. */}
     {preview && <img ref={image} alt={file.name} />}
     <a ref={link} download={file.name} className="download-link">
-      <span><Download size={17} aria-hidden="true" /> {file.name}</span><small>{fileSize(file.size)}</small>
+      <span>{file.name}</span><small>{fileSize(file.size)}</small>
     </a>
   </div>;
 }
@@ -79,7 +73,6 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, auto
   const runningRef = useRef(false);
   const inputId = useId();
   const outputId = useId();
-  const reducedMotion = useReducedMotion();
 
   useEffect(() => {
     mounted.current = true;
@@ -267,7 +260,7 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, auto
 
   useEffect(() => {
     if (autoRun && result && comparison) {
-      compare.current?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+      compare.current?.scrollIntoView({ block: "nearest" });
     }
   }, [autoRun, comparison, result]);
 
@@ -282,28 +275,15 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, auto
         if (!extraStep) return;
         const [next] = parsePlan({ steps: [{ tool: extraStep }] }).steps;
         updateSteps([...steps, next]);
-      }}><Plus size={19} aria-hidden="true" /></button>
+      }}>Add step</button>
   </div>;
 
   return (
     <div className="workbench" data-layout={singleTool ? "single" : "chain"}>
-      {(running || result) && <progress className="run-progress" value={result ? steps.length : progress + .2}
-        max={steps.length} aria-label="Workflow progress" />}
       {steps.length > 1 && <ol className="pipeline" aria-label="Matched steps">
-        <AnimatePresence initial={!reducedMotion}>
-          {steps.map((step, index) => {
-            const tool = toolDetails(step.tool);
-            const done = Boolean(result) || running && index < progress;
-            const current = running && index === progress;
-            return <motion.li layout="position" key={step.tool + index} data-category={tool.category}
-              data-step-state={done ? "done" : current ? "running" : "ready"} aria-current={current ? "step" : undefined}
-              initial={reducedMotion ? false : { opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }} transition={{ opacity: { duration: reducedMotion ? 0 : .16, delay: reducedMotion ? 0 : index * .035 } }}>
-              {done ? <Check size={14} aria-hidden="true" /> : <ToolIcon name={tool.icon} size={14} />}
-              {tool.title}{done && <span className="sr-only"> complete</span>}
-            </motion.li>;
-          })}
-        </AnimatePresence>
+        {steps.map((step, index) => <li key={step.tool + index} aria-current={running && progress === index ? "step" : undefined}>
+          {index > 0 && <span className="arrow" aria-hidden="true">→</span>}{toolDetails(step.tool).title}
+        </li>)}
       </ol>}
       <div className="workbench-header">
         <h2 data-tool-heading tabIndex={-1}>{singleTool?.title ?? "Your workflow"}</h2>
@@ -323,10 +303,9 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, auto
                   <li className="step" key={step.tool + "-" + index} data-category={tool.category}
                     aria-current={running && progress === index ? "step" : undefined}>
                     {!singleTool && <div className="step-header">
-                      <span className="step-number">{index + 1}</span>
                       <strong>{tool.title}</strong>
                       <button type="button" className="icon-button" aria-label={"Remove step " + (index + 1)}
-                        onClick={() => updateSteps(steps.filter((_, position) => position !== index))}><X size={16} /></button>
+                        onClick={() => updateSteps(steps.filter((_, position) => position !== index))}>Remove</button>
                     </div>}
                     {Object.entries(tool.fields).length > 0 && <div className="step-fields">{Object.entries(tool.fields).filter(([name]) =>
                       step.tool !== "imageResize" || (step.options.axis === "percent" ? name !== "width" : name !== "percent")).map(([name, field]) => (
@@ -352,10 +331,6 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, auto
                               }
                             }} />}
                       </label>
-                      {field.type === "number" && (!field.optional || step.options[name] !== undefined || name === "percent") &&
-                        <input className="setting-range" type="range" min={field.min} max={field.max}
-                          aria-label={"Adjust " + field.label} value={Number(step.options[name] ?? field.default)}
-                          onChange={(event) => changeOption(index, name, Number(event.target.value))} />}
                       </div>
                     ))}</div>}
                   </li>
@@ -397,30 +372,30 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, auto
               }} onDragLeave={(event) => {
                 if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDragging(false);
               }} onDrop={drop}>
-                <UploadCloud size={27} strokeWidth={1.55} aria-hidden="true" />
+
                 <strong>Drop {kindLabels[input]} here</strong>
                 <span>{input === "video" || input === "audio" ? "Up to four files, 48 MiB total" :
-                  (input === "images" ? "PNG, JPEG or WebP · " : "") + "Up to 24 files, 60 MiB total"}</span>
+                  "Up to 24 files, 60 MiB total"}</span>
                 <button className="secondary-button" type="button" onClick={() => picker.current?.click()}>
-                  <FilePlus2 size={16} aria-hidden="true" /> Choose files
+                  Choose files
                 </button>
               </div>
               {files.length > 0 && <ul className="file-list">
                 {files.map((file, index) => <li key={file.name + ":" + file.lastModified + ":" + index}>
-                  {input === "images" ? <FileThumbnail file={file} /> : <File size={16} aria-hidden="true" />}
+                  {input === "images" && <FileThumbnail file={file} />}
                   <span className="file-name" title={file.name}>{file.name}</span>
                   <small>{fileSize(file.size)}</small>
                   <div className="file-actions">
                     {files.length > 1 && <>
                       <button className="icon-button" type="button" disabled={index === 0} aria-label={"Move " + file.name + " up"}
-                        onClick={() => reorderFile(index, -1)}><ArrowUp size={15} /></button>
+                        onClick={() => reorderFile(index, -1)}>↑</button>
                       <button className="icon-button" type="button" disabled={index === files.length - 1} aria-label={"Move " + file.name + " down"}
-                        onClick={() => reorderFile(index, 1)}><ArrowDown size={15} /></button>
+                        onClick={() => reorderFile(index, 1)}>↓</button>
                     </>}
                     <button className="icon-button" type="button" aria-label={"Remove " + file.name} onClick={() => {
                       setFiles(files.filter((_, position) => position !== index));
                       clearResult();
-                    }}><X size={16} /></button>
+                    }}>Remove</button>
                   </div>
                 </li>)}
               </ul>}
@@ -429,8 +404,8 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, auto
             </> : null}
           </fieldset>
           <button className="run-button" type="button" data-running={running} disabled={running || blocked} onClick={() => void run()}>
-            <Play size={16} aria-hidden="true" />{running ? "Running step " + (progress + 1) + " of " + steps.length + "…" :
-              steps.length > 1 ? "Run workflow" : "Run tool"}<ChevronRight className="run-arrow" size={16} aria-hidden="true" />
+            {running ? "Running step " + (progress + 1) + " of " + steps.length + "…" :
+              steps.length > 1 ? "Run workflow" : "Run tool"}
           </button>
           {running && <span className="sr-only" role="status">Running step {progress + 1} of {steps.length}</span>}
           {running && toolProgress && <div className="planner-progress" role="status">
@@ -443,10 +418,12 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, auto
       {singleTool && extend}
       {result && <div className="result-panel">
         <div className="panel-heading">
-          <h3><span className="result-check"><Check size={19} aria-hidden="true" /></span> Result</h3>
-          {saved > 0 && <span className="saved-badge" aria-label={saved + "% smaller"}>−{saved}%</span>}
+          <h3>Result</h3>
+          {saved > 0 && result.kind !== "text" && <span>
+            {fileSize(files.reduce((sum, file) => sum + file.size, 0))} → {fileSize(result.files.reduce((sum, file) => sum + file.size, 0))}, −{saved}%
+          </span>}
           {result.kind === "text" && <button className="secondary-button" type="button" onClick={() => void copy(result.text)}>
-            <Clipboard size={16} aria-hidden="true" /> {copied ? "Copied" : "Copy result"}
+            {copied ? "Copied" : "Copy result"}
           </button>}
         </div>
         <span className="sr-only" role="status">Workflow complete.</span>
@@ -458,7 +435,7 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, auto
         </div>}
         {canDownloadZip && <button className="secondary-button download-all" type="button" disabled={zipping}
           onClick={() => void downloadZip(result.files)}>
-          <Archive size={17} aria-hidden="true" />{zipping ? "Creating ZIP…" : "Download all (ZIP)"}
+          {zipping ? "Creating ZIP…" : "Download all (ZIP)"}
         </button>}
         {(result.kind === "video" || result.kind === "audio") && result.files[0] &&
           <MediaPreview file={result.files[0]} kind={result.kind} />}

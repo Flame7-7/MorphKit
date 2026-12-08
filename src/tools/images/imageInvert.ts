@@ -2,7 +2,7 @@ import { defineTool } from "../types";
 export { image as run } from "../shared/legacy-runs";
 
 export const metadata = defineTool({
-  "id":"imageInvert","category":"Images","title":"Invert colors","description":"Create a color negative.","icon":"Contrast",
+  "id":"imageInvert","category":"Images","title":"Invert colors","description":"Create a color negative.",
   aliases: ["Make a photo negative","Invert this picture"], keywords: ["invert","colors"],
   input: "images", output: "images", fields: {},
   patterns: [/\b(?:invert|negative)\b/i],

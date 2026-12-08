@@ -1,3 +1,4 @@
+import { cropPercent } from "../shared/catalog-options";
 import { defineTool, type RunTool } from "../types";
 
 export const metadata = defineTool({
@@ -10,6 +11,8 @@ export const metadata = defineTool({
   input: "video",
   output: "video",
   fields: {"percent":{"type":"number","label":"Frame to keep (%)","min":10,"max":100,"default":80}},
+  parseOptions: cropPercent,
+  patterns: [/\bcrop\b.*\bvideo\b/i],
   examples: [{"prompt":"Crop video"},{"prompt":"Crop the center of a video"},{"prompt":"Trim video borders"}],
   execution: "page",
 });

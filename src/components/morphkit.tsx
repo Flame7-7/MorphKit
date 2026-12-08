@@ -1,26 +1,30 @@
 "use client";
 
-import { AnimatePresence, motion, MotionConfig, useReducedMotion } from "motion/react";
-import { ArrowDown, ChevronDown, Command, CornerDownLeft, Grid2X2, LockKeyhole, Play, Sparkles, X } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { classifyLocal, rankClause } from "@/lib/intent";
 import { demoCommand, typeDemo } from "@/lib/demo";
 import type { PlannerProgress } from "@/lib/local-planner";
 import { planLocally, resetLocalPlanner } from "@/lib/planner-client";
 import type { ToolData } from "@/lib/runner";
-import { categories, toolDetails, type Category, type ToolId } from "@/lib/tools";
+import { toolDetails, toolIds, type ToolId } from "@/lib/tools";
 import { MAX_PROMPT, parsePlan, type Plan, type Source } from "@/lib/workflow";
-import { categoryIcons, Mark, ToolIcon } from "./icons";
-import { commandSuggestions, exampleCommands, useCommandPlaceholder } from "./command-discovery";
+import { commandSuggestions } from "./command-discovery";
+import { starterCommands } from "./starter-commands";
+import { readToolList, writeToolList } from "./tool-history";
 import { ToolPalette } from "./tool-palette";
 import { Workbench } from "./workbench";
 
 type Match = { command: string; plan: Plan; source: Source; key: string };
 type Notice = { text: string; error?: boolean };
-const exampleFilters = ["All tools", ...categories] as const;
 
 function makeMatch(command: string, plan: Plan, source: Source): Match {
   return { command, plan, source, key: JSON.stringify(plan) };
+}
+
+function showTools(dialog: HTMLDialogElement | null) {
+  if (!dialog) return;
+  if (!dialog.open) dialog.showModal();
+  dialog.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
 }
 
 export function MorphKit({ initialTool, initialCommand = "", activate }: {
@@ -38,19 +42,16 @@ export function MorphKit({ initialTool, initialCommand = "", activate }: {
   const [demoPlaying, setDemoPlaying] = useState(false);
   const [autoRun, setAutoRun] = useState(false);
   const [useJev, setUseJev] = useState(false);
-  const [modeOpen, setModeOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>();
   const [unmatched, setUnmatched] = useState("");
   const [focusCount, setFocusCount] = useState(0);
-  const [commandFocused, setCommandFocused] = useState(false);
-  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [showSuggestions, setShowSuggestions] = useState(() => activate === "focus" && Boolean(initialCommand.trim()));
   const [highlighted, setHighlighted] = useState(-1);
-  const [exampleFilter, setExampleFilter] = useState<Category | "All tools">("All tools");
+  const [recents, setRecents] = useState(() => readToolList("recents"));
   const command = useRef<HTMLInputElement>(null);
   const surface = useRef<HTMLElement>(null);
   const palette = useRef<HTMLDialogElement>(null);
-  const mode = useRef<HTMLDivElement>(null);
   const pointerOnControl = useRef(false);
   const pending = useRef<AbortController | null>(null);
   const localRequest = useRef<{ query: string; task: Promise<Plan>; abort: AbortController } | null>(null);
@@ -60,8 +61,6 @@ export function MorphKit({ initialTool, initialCommand = "", activate }: {
   const waitingForMatch = Boolean(active && active.command !== query);
   const firstTool = active && toolDetails(active.plan.steps[0].tool);
   const chain = Boolean(active && active.plan.steps.length > 1);
-  const placeholder = useCommandPlaceholder(commandFocused || Boolean(prompt));
-  const reducedMotion = useReducedMotion();
   const suggestions = showSuggestions && !demoPlaying ? commandSuggestions(query) : [];
   const selected = highlighted < 0 ? undefined : suggestions[highlighted];
 
@@ -77,7 +76,7 @@ export function MorphKit({ initialTool, initialCommand = "", activate }: {
         const editable = event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable]");
         if (editable && !(event.target === command.current && !command.current.value)) return;
         event.preventDefault();
-        palette.current?.showModal();
+        showTools(palette.current);
       }
     }
     window.addEventListener("keydown", shortcut);
@@ -123,24 +122,7 @@ export function MorphKit({ initialTool, initialCommand = "", activate }: {
     if (focusCount > 0) surface.current?.querySelector<HTMLElement>("[data-tool-heading]")?.focus();
   }, [focusCount]);
 
-  useEffect(() => {
-    if (!modeOpen) return;
-    function outside(event: PointerEvent) {
-      if (!mode.current?.contains(event.target as Node)) setModeOpen(false);
-    }
-    function escape(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setModeOpen(false);
-        mode.current?.querySelector("button")?.focus();
-      }
-    }
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("keydown", escape);
-    };
-  }, [modeOpen]);
+  useEffect(() => { writeToolList("recents", recents); }, [recents]);
 
   function cancelRequest() {
     pending.current?.abort();
@@ -148,7 +130,12 @@ export function MorphKit({ initialTool, initialCommand = "", activate }: {
     setBusy(false);
   }
 
+  function remember(id: ToolId) {
+    setRecents((previous) => [id, ...previous.filter((item) => item !== id)].slice(0, 8));
+  }
+
   function pinPlan() {
+    if (active) remember(active.plan.steps[0].tool);
     localRequest.current?.abort.abort();
     direct.current = query;
     cancelRequest();
@@ -202,7 +189,7 @@ export function MorphKit({ initialTool, initialCommand = "", activate }: {
   }
 
   const start = useEffectEvent((action: typeof activate) => {
-    if (action === "tools") palette.current?.showModal();
+    if (action === "tools") showTools(palette.current);
     if (action === "focus") command.current?.focus();
     if (action === "demo") void playDemo();
   });
@@ -221,6 +208,7 @@ export function MorphKit({ initialTool, initialCommand = "", activate }: {
   }
 
   function chooseTool(id: ToolId) {
+    remember(id);
     const title = toolDetails(id).title;
     changePrompt(title);
     direct.current = title;
@@ -230,8 +218,7 @@ export function MorphKit({ initialTool, initialCommand = "", activate }: {
   }
 
   function chooseSuggestion(item: ReturnType<typeof commandSuggestions>[number]) {
-    if (item.prompt) openExample(item.prompt);
-    else chooseTool(item.tool);
+    chooseTool(item.tool);
   }
 
   function dismissSuggestions() {
@@ -241,7 +228,7 @@ export function MorphKit({ initialTool, initialCommand = "", activate }: {
 
   function commandKey(event: ReactKeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing) return;
-    if (event.key === "Escape" && !modeOpen) {
+    if (event.key === "Escape") {
       if (suggestions.length) {
         event.preventDefault();
         dismissSuggestions();
@@ -334,162 +321,106 @@ export function MorphKit({ initialTool, initialCommand = "", activate }: {
     else void resolveCommand();
   }
 
-  return (
-    <MotionConfig reducedMotion="user" transition={{ layout: { type: "spring", stiffness: 320, damping: 30 } }}>
-      <div className="app-shell">
-        <header className="topbar">
-          <button className="brand" type="button" onClick={clear}><Mark /> MorphKit</button>
-          <div className="top-actions">
-            <button className="tools-trigger" type="button" onClick={() => palette.current?.showModal()} aria-haspopup="dialog">
-              <Grid2X2 size={16} aria-hidden="true" /><span>Tools</span><kbd aria-hidden="true">/</kbd>
+  const ranked = query && !demoPlaying ? rankClause(query, query, draft?.kind) : [];
+  const uncertain = query && !demoPlaying && (unmatched === query && active?.command !== query ||
+    ranked.length > 1 && ranked[0].score < 65 && ranked[0].score - ranked[1].score <= 4);
+  const alternatives = uncertain ? [...new Set([...ranked.map(({ id }) => id),
+    ...commandSuggestions(query).map(({ tool }) => tool)])].slice(0, 3) : [];
+  const settings = <details className="palette-mode">
+    <summary>{useJev ? "Jev enabled" : "Local mode"}</summary>
+    <label className="mode-option"><input type="checkbox" checked={useAI} onChange={(event) => {
+      cancelRequest();
+      localRequest.current?.abort.abort();
+      localRequest.current = null;
+      setPlannerProgress(undefined);
+      setUseAI(event.target.checked);
+      if (event.target.checked) resetLocalPlanner();
+    }} /> Use browser AI</label>
+    <label className="mode-option"><input type="checkbox" checked={useJev} onChange={(event) => {
+      cancelRequest();
+      setNotice(undefined);
+      setUseJev(event.target.checked);
+    }} /> Use TypeSafe Jev</label>
+    <p className="muted">Browser AI downloads an approximately 870 MB model on first use. Jev receives a submitted command only if enabled, configured, and local AI cannot plan it.</p>
+  </details>;
+
+  return <main className="workspace">
+    <section ref={surface} className="morph-surface" data-kind={firstTool?.input}
+      data-state={chain ? "workflow" : active ? "tool" : "idle"} aria-label="Command and tools"
+      onPointerDownCapture={(event) => {
+        pointerOnControl.current = event.target instanceof Element &&
+          Boolean(event.target.closest("button, a, input, select, textarea"));
+      }}
+      onPointerUpCapture={() => { pointerOnControl.current = false; }}
+      onPointerCancelCapture={() => {
+        pointerOnControl.current = false;
+        if (document.activeElement !== command.current) dismissSuggestions();
+      }}
+      onClick={(event) => {
+        if (event.target instanceof Element && !event.target.closest("#command, .command-suggestions")) dismissSuggestions();
+      }}>
+      <form className="command-form" onSubmit={submit}>
+        <label htmlFor="command">Type what you want to do</label>
+        <div className="command-input">
+          <input id="command" ref={command} aria-label="Describe a task" autoComplete="off" maxLength={MAX_PROMPT}
+            aria-autocomplete="list" aria-controls={suggestions.length ? "command-suggestions" : undefined}
+            aria-activedescendant={selected ? "suggestion-" + selected.key : undefined}
+            aria-describedby={suggestions.length ? "command-suggestion-hint" : undefined}
+            value={prompt} placeholder="Resize images to 800px wide"
+            onBlur={(event) => {
+              // Keep a clicked control in place until the pointer click reaches it.
+              if (!pointerOnControl.current || !surface.current?.contains(event.relatedTarget)) dismissSuggestions();
+            }}
+            onChange={(event) => { changePrompt(event.target.value); setShowSuggestions(true); }} onKeyDown={commandKey} />
+          {prompt && <>
+            <button className="clear-command" type="button" aria-label="Clear command" onClick={clear}>Clear</button>
+            <button type="submit" disabled={busy || demoPlaying || !query} aria-label={useJev ? "Ask Jev" : "Open tool"}>
+              {busy ? "Planning…" : useJev ? "Ask Jev" : "Open"}
             </button>
-            <div className="mode" ref={mode}>
-              <button className="mode-trigger" type="button" aria-expanded={modeOpen}
-                aria-controls={modeOpen ? "mode-settings" : undefined} onClick={() => setModeOpen(!modeOpen)}>
-                <span className="mode-dot" aria-hidden="true" />{useJev ? "Jev enabled" : "Local mode"}
-                <ChevronDown size={14} aria-hidden="true" />
-              </button>
-              {modeOpen && <div className="mode-popover" id="mode-settings">
-                <label className="mode-option"><input type="checkbox" checked={useAI} onChange={(event) => {
-                  cancelRequest();
-                  localRequest.current?.abort.abort();
-                  localRequest.current = null;
-                  setPlannerProgress(undefined);
-                  setUseAI(event.target.checked);
-                  if (event.target.checked) resetLocalPlanner();
-                }} /> Use browser AI</label>
-                <label className="mode-option"><input type="checkbox" checked={useJev} onChange={(event) => {
-                  cancelRequest();
-                  setNotice(undefined);
-                  setUseJev(event.target.checked);
-                }} /> Use TypeSafe Jev</label>
-                <p>Browser AI downloads a model on first use. Jev receives a submitted command only if enabled, configured, and local AI cannot plan it.</p>
-              </div>}
-            </div>
-          </div>
-        </header>
-
-        <main className="stage">
-          <AnimatePresence initial={false}>
-            {!active && !demoPlaying && <motion.div className="command-hero" key="hero"
-              initial={reducedMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: reducedMotion ? 0 : -12 }} transition={{ duration: reducedMotion ? 0 : .2 }}>
-              <p className="privacy-pill"><LockKeyhole size={13} aria-hidden="true" /> 100% in your browser. No uploads. No API keys.</p>
-              <h1>Type what you want. <span>Watch the tool build itself.</span></h1>
-              <p className="hero-copy">Edit images, work with PDFs, or chain several tools in one command.</p>
-            </motion.div>}
-          </AnimatePresence>
-          <motion.section ref={surface} layout className="morph-surface" data-kind={firstTool?.input}
-            data-state={chain ? "workflow" : active ? "tool" : "idle"} aria-label="Command and tools"
-            onPointerDownCapture={(event) => {
-              pointerOnControl.current = event.target instanceof Element &&
-                Boolean(event.target.closest("button, a, input, select, textarea"));
-            }}
-            onPointerUpCapture={() => { pointerOnControl.current = false; }}
-            onPointerCancelCapture={() => {
-              pointerOnControl.current = false;
-              if (document.activeElement !== command.current) dismissSuggestions();
-            }}
-            onClick={(event) => {
-              if (event.target instanceof Element && !event.target.closest("#command, .command-suggestions")) dismissSuggestions();
-            }}>
-            <motion.form layout="position" className="command-form" onSubmit={submit}>
-              <span className="command-glyph" data-category={firstTool?.category} aria-hidden="true">
-                {chain ? <ToolIcon name="Workflow" /> : firstTool ? <ToolIcon name={firstTool.icon} /> : <Command size={21} strokeWidth={1.7} />}
-              </span>
-              <label className="sr-only" htmlFor="command">Describe a task</label>
-              <input id="command" ref={command} autoComplete="off" maxLength={MAX_PROMPT} value={prompt}
-                aria-autocomplete="list" aria-controls={suggestions.length ? "command-suggestions" : undefined}
-                aria-activedescendant={selected ? "suggestion-" + selected.key : undefined}
-                aria-describedby={suggestions.length ? "command-suggestion-hint" : undefined}
-                onFocus={() => setCommandFocused(true)}
-                onBlur={(event) => {
-                  setCommandFocused(false);
-                  // Keep a clicked control in place until the click reaches it.
-                  if (!pointerOnControl.current || !surface.current?.contains(event.relatedTarget)) dismissSuggestions();
-                }}
-                onChange={(event) => { changePrompt(event.target.value); setShowSuggestions(true); }}
-                placeholder={placeholder} onKeyDown={commandKey} />
-              {prompt ? <>
-                <button className="icon-button clear-command" type="button" aria-label="Clear command" onClick={clear}><X size={18} /></button>
-                <button className="command-action" type="submit" disabled={busy || demoPlaying || !query}
-                  aria-label={useJev ? "Ask Jev" : "Open tool"}>
-                  <span>{busy ? "Asking…" : useJev ? "Ask Jev" : "Open"}</span>
-                  {useJev ? <Sparkles size={16} aria-hidden="true" /> : <ArrowDown size={17} aria-hidden="true" />}
-                </button>
-              </> : <kbd className="command-shortcut">Ctrl K</kbd>}
-            </motion.form>
-            {suggestions.length > 0 && <><span className="sr-only" id="command-suggestion-hint">
-              Use the arrow keys to browse suggestions and Enter to select.
-            </span><ul id="command-suggestions" className="command-suggestions"
-              role="listbox" aria-label="Command suggestions">
-              {suggestions.map((item, index) => {
-                const tool = toolDetails(item.tool);
-                return <li key={item.key} id={"suggestion-" + item.key} role="option" aria-selected={index === highlighted}
-                  onMouseDown={(event) => event.preventDefault()} onClick={() => chooseSuggestion(item)}>
-                  <span className="tool-icon" data-category={tool.category}><ToolIcon name={tool.icon} size={18} /></span>
-                  <span className="suggestion-copy"><strong>{item.label}</strong><small>{item.prompt ?? tool.description}</small></span>
-                  <span className="category-badge" data-category={tool.category}>{tool.category}</span>
-                </li>;
-              })}
-            </ul></>}
-            {plannerProgress && <div className="planner-progress" role="status">
-              <span>{plannerProgress.progress < 1 ? plannerProgress.text : "Planning on this device…"}</span>
-              {plannerProgress.progress < 1 && <progress max={1} value={plannerProgress.progress} aria-label="Local AI download" />}
-            </div>}
-
-            <AnimatePresence initial={false}>
-              {active && <motion.div className="morph-body" key="tool-body" layout="position"
-                initial={{ opacity: 0, y: reducedMotion ? 0 : -9 }} animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: reducedMotion ? 0 : -7 }} transition={{ opacity: { duration: reducedMotion ? 0 : .18 } }}>
-                <section aria-label="Workflow">
-                  {waitingForMatch && unmatched === query && <p className="matching-note" role="status">Keep typing to update this tool.</p>}
-                  <Workbench key={active.key} initial={active.plan} source={active.source}
-                    draft={draft} onDraftChange={setDraft} blocked={waitingForMatch || demoPlaying} autoRun={autoRun} onPinPlan={pinPlan} />
-                </section>
-              </motion.div>}
-            </AnimatePresence>
-            {initialTool && active?.source === "manual" && active.plan.steps[0].tool === initialTool &&
-              <div className="tool-examples">{toolDetails(initialTool).examples.map(({ prompt }) =>
-                <button type="button" key={prompt} onClick={() => openExample(prompt)}>{prompt}</button>)}</div>}
-            {unmatched === query && query && rankClause(query, query, draft?.kind).length > 0 && <div className="tool-examples">
-              <p>Did you mean…</p>{rankClause(query, query, draft?.kind).map(({ id }) =>
-                <button type="button" key={id} onClick={() => chooseTool(id)}>{toolDetails(id).title}</button>)}</div>}
-            {notice && <motion.div layout="position" className="surface-notice">
-              <p className={notice.error ? "notice error" : "notice"} role={notice.error ? "alert" : "status"}>{notice.text}</p>
-            </motion.div>}
-          </motion.section>
-
-          <motion.div layout="position" className="stage-hints">
-            {!active && !demoPlaying && <div className="examples" aria-label="Example commands">
-              <button type="button" className="demo-start" onClick={() => void playDemo()}>
-                <Play size={15} aria-hidden="true" />Try the demo
-              </button>
-              <nav className="example-filters" aria-label="Example categories">
-                {exampleFilters.map((category) => <button type="button" key={category}
-                  data-category={category} aria-pressed={exampleFilter === category} onClick={() => setExampleFilter(category)}>
-                  {category === "All tools" ? "All examples" : category}
-                </button>)}
-              </nav>
-              <div className="example-chips">
-                {exampleCommands.filter((example) => exampleFilter === "All tools" ||
-                  toolDetails(example.tool).category === exampleFilter).map((example) => {
-                  const { category } = toolDetails(example.tool);
-                  const Icon = categoryIcons[category];
-                  return <button type="button" data-category={category} key={example.label} onClick={() => openExample(example.prompt)}>
-                    <Icon size={15} aria-hidden="true" />{example.label}
-                  </button>;
-                })}
-              </div>
-            </div>}
-            {demoPlaying && <button className="secondary-button" type="button" onClick={clear}>Stop demo</button>}
-            {active && !demoPlaying && <div className="keyboard-hint"><kbd>Esc</kbd> clears the command
-              <CornerDownLeft size={13} aria-label="Enter" /><span>{useJev ? "asks Jev" : "opens the tool"}</span></div>}
-          </motion.div>
-        </main>
-        <footer className="footer"><LockKeyhole size={15} aria-hidden="true" /> Files stay on this device</footer>
-        <ToolPalette dialog={palette} onChoose={chooseTool} />
-      </div>
-    </MotionConfig>
-  );
+          </>}
+        </div>
+      </form>
+      {suggestions.length > 0 && <>
+        <span id="command-suggestion-hint" className="sr-only">Use arrow keys to browse suggestions and Enter to select.</span>
+        <ul id="command-suggestions" className="command-suggestions" role="listbox" aria-label="Command suggestions">
+          {suggestions.map((item, index) => <li id={"suggestion-" + item.key} key={item.key} role="option" aria-selected={index === highlighted}
+            onMouseDown={(event) => event.preventDefault()} onClick={() => chooseSuggestion(item)}>
+            <span>{item.label}</span><small>{toolDetails(item.tool).category}</small>
+          </li>)}
+        </ul>
+      </>}
+      {alternatives.length > 0 && <div className="tool-examples">
+        <p>Did you mean…</p>
+        {alternatives.map((id) => <button type="button" className="link-button" key={id} onClick={() => chooseTool(id)}>{toolDetails(id).title}</button>)}
+      </div>}
+      {plannerProgress && <div className="planner-progress" role="status">
+        <span>{plannerProgress.progress < 1 ? plannerProgress.text : "Planning on this device…"}</span>
+        {plannerProgress.progress < 1 && <progress max={1} value={plannerProgress.progress} aria-label="Local AI download" />}
+      </div>}
+      {notice && <p className={notice.error ? "notice error" : "notice"} role={notice.error ? "alert" : "status"}>{notice.text}</p>}
+      {active && <section className="morph-body" aria-label="Workflow">
+        {waitingForMatch && unmatched === query && <p className="matching-note" role="status">Keep typing to update this tool.</p>}
+        <Workbench key={active.key} initial={active.plan} source={active.source}
+          draft={draft} onDraftChange={setDraft} blocked={waitingForMatch || demoPlaying} autoRun={autoRun} onPinPlan={pinPlan} />
+      </section>}
+      {initialTool && active?.plan.steps[0].tool === initialTool && <div className="tool-examples" aria-label="Tool examples">
+        {toolDetails(initialTool).examples.map(({ prompt, input }) =>
+          <button type="button" className="link-button" key={prompt} onClick={() => {
+            openExample(prompt);
+            if (input) setDraft(input);
+          }}>{prompt}</button>)}
+      </div>}
+    </section>
+    {!active && !demoPlaying && <div className="launch-examples" aria-label="Example commands">
+      {starterCommands.map(([label, example]) => <button className="link-button" type="button" key={label} onClick={() => openExample(example)}>{label}</button>)}
+      <button className="link-button" type="button" onClick={() => void playDemo()}>Try the demo</button>
+    </div>}
+    {demoPlaying && <button type="button" className="link-button" onClick={clear}>Stop demo</button>}
+    <div className="workspace-links">
+      <button type="button" className="link-button" aria-haspopup="dialog" onClick={() => showTools(palette.current)}>
+        Browse all {toolIds.length} tools
+      </button>
+    </div>
+    <ToolPalette dialog={palette} onChoose={chooseTool} recents={recents} settings={settings} />
+  </main>;
 }

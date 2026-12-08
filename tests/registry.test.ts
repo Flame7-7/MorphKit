@@ -35,3 +35,15 @@ test("specific image and PDF commands resolve through the ranked parser", () => 
     assert.ok(retrieveTools(prompt).length <= 12);
   }
 });
+
+test("the parser preserves input context across commas and extracts new tool settings", () => {
+  assert.deepEqual(classifyLocal("Merge PDFs then extract text, count words").steps.map(({ tool }) => tool),
+    ["pdfMerge", "pdfText", "textCount"]);
+  assert.equal(classifyLocal("Convert MP3 to WAV").steps[0].options.format, "wav");
+  assert.equal(classifyLocal("Resize for a YouTube banner").steps[0].options.preset, "YouTube thumbnail");
+  assert.equal(classifyLocal("Add page numbers to PDF starting at 5").steps[0].options.start, 5);
+  assert.equal(classifyLocal("Change video speed to 2x").steps[0].options.speed, 200);
+  assert.equal(classifyLocal("webp").steps[0].options.format, "webp");
+  assert.equal(classifyLocal("Change the image dimensions to 640 pixels").steps[0].options.width, 640);
+  assert.equal(classifyLocal("Rotate to 180 degrees").steps[0].options.rotation, "180");
+});

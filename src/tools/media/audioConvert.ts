@@ -1,3 +1,4 @@
+import { audioFormat } from "../shared/catalog-options";
 import { defineTool, type RunTool } from "../types";
 
 export const metadata = defineTool({
@@ -10,6 +11,8 @@ export const metadata = defineTool({
   input: "audio",
   output: "audio",
   fields: {"format":{"type":"select","label":"Output format","values":["mp3","wav"],"default":"mp3"}},
+  parseOptions: audioFormat,
+  patterns: [/\b(?:convert|export)\b.*\b(?:audio|wav|mp3)\b.*\bto (?:wav|mp3)\b/i],
   examples: [{"prompt":"Convert audio"},{"prompt":"Convert WAV to MP3"},{"prompt":"Convert MP3 to WAV"}],
   execution: "page",
 });

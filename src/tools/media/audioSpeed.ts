@@ -1,3 +1,4 @@
+import { speedPercent } from "../shared/catalog-options";
 import { defineTool, type RunTool } from "../types";
 
 export const metadata = defineTool({
@@ -10,6 +11,8 @@ export const metadata = defineTool({
   input: "audio",
   output: "audio",
   fields: {"speed":{"type":"number","label":"Speed (%)","min":50,"max":200,"default":125}},
+  parseOptions: speedPercent,
+  patterns: [/\b(?:speed up|slow down|change (?:the )?speed)\b.*\baudio\b|\baudio\b.*\b(?:speed|playback)\b/i],
   examples: [{"prompt":"Change audio speed"},{"prompt":"Speed up audio"},{"prompt":"Slow down an audio file"}],
   execution: "page",
 });

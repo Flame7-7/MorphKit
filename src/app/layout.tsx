@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import "@fontsource-variable/manrope/wght.css";
-import "@fontsource-variable/space-grotesk/wght.css";
+import "@fontsource-variable/inter/wght.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.MORPHKIT_SITE_URL ?? "http://127.0.0.1:3000"),
   title: "MorphKit — Browser toolbox",
-  description: "Build workflows for images, PDFs, text and more. Process everything in your browser.",
+  description: "Run image, PDF, text, media, and developer tools entirely in your browser.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
