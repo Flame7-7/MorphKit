@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-function useFileUrl(file: File) {
+export function useFileUrl(file: File) {
   const [current, setCurrent] = useState<{ file: File; url: string }>();
   useEffect(() => {
     const url = URL.createObjectURL(file);

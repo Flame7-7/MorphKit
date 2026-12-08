@@ -86,13 +86,13 @@ export function ToolPalette({ dialog, onChoose, recents, settings }: {
       {filters.map((name) => <button key={name} type="button" className="link-button" aria-pressed={filter === name}
         onClick={() => setFilter(name)}>{name}</button>)}
     </nav>
+    {settings}
     <div className="palette-list">
       <p role="status" className="sr-only">{count} tools</p>
       {!count && <p>No tools match your search.</p>}
-      {pinned && group("Favorites", favorites)}
       {pinned && group("Recent", shownRecents)}
+      {pinned && group("Favorites", favorites)}
       {categories.map((category) => group(category, listed.filter((id) => toolDetails(id).category === category)))}
     </div>
-    {settings}
   </dialog>;
 }

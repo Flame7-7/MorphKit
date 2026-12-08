@@ -36,8 +36,7 @@ test("the local LLM stub handles language beyond the regex and marks its source"
   await page.goto("/");
   const command = page.getByRole("textbox", { name: "Describe a task" });
   await command.fill("Give this picture a horizontal extent of six hundred and forty pixels");
-  await expect(page.getByRole("heading", { name: "Resize images" })).toBeVisible();
-  await expect(page.getByLabel("Width in pixels", { exact: true })).toHaveValue("640");
+  await expect(page.getByRole("button", { name: "Width in pixels", exact: true })).toHaveText("640 px");
   await expect(page.getByText("ai-local", { exact: true })).toBeVisible();
 });
 
@@ -64,21 +63,21 @@ test("desktop command morphs into a working image pipeline and downloads a real 
   await expect(command).toBeFocused();
   const idleWidth = await surface.evaluate((node: HTMLElement) => node.offsetWidth);
   await command.fill("Resize images to 24 pixels");
-  await expect(surface.getByRole("heading", { name: "Resize images" })).toBeVisible();
+  await expect(surface.getByRole("button", { name: "Width in pixels", exact: true })).toHaveText("24 px");
   await expect(command).toBeFocused();
   await page.getByLabel("Select files").setInputFiles(await fixtureImage(page));
   await command.fill("Resize images to 24 pixels then");
   await expect(page.getByRole("button", { name: "Run tool" })).toBeDisabled();
   await command.fill("Resize images to 24 pixels then convert to WebP then compress to 65% then create a ZIP");
-  await expect(surface.getByRole("heading", { name: "Your workflow" })).toBeVisible();
+  await expect(surface.getByRole("button", { name: "Run workflow" })).toBeEnabled();
   await expect(command).toBeFocused();
   expect(await surface.evaluate((node: HTMLElement) => node.offsetWidth)).toBe(idleWidth);
-  await expect(surface.getByText("source.png")).toBeVisible();
-  await expect(page.getByLabel("Width in pixels", { exact: true })).toHaveValue("24");
-  await expect(page.getByLabel("Quality (%)", { exact: true })).toHaveValue("65");
+  await expect(surface.getByRole("button", { name: "[source.png]", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Width in pixels", exact: true })).toHaveText("24 px");
+  await expect(page.getByRole("button", { name: "Quality (%)", exact: true })).toHaveText("65%");
   await expect(page.getByText("regex", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Run workflow" }).click();
-  await expect(page.getByRole("heading", { name: "Result" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Result", exact: true })).toBeVisible();
   const download = page.waitForEvent("download");
   await page.getByRole("link", { name: /morphkit.zip/ }).click();
   const file = await download;
@@ -98,7 +97,7 @@ test("desktop command morphs into a working image pipeline and downloads a real 
 test("PDF and QR workspaces generate valid local files", async ({ page }) => {
   await page.goto("/");
   const palette = page.getByRole("dialog", { name: "Tools" });
-  const tools = page.getByRole("button", { name: /^Browse all \d+ tools$/ });
+  const tools = page.getByRole("button", { name: /^Browse \d+ tools$/ });
   await tools.click();
   await expect(palette).toBeVisible();
   await page.keyboard.press("Escape");
@@ -171,19 +170,19 @@ test("an image filter chain keeps rounded transparency inside the ZIP", async ({
 
 test("Jev without a key falls back without posting the command", async ({ page, request }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /^Browse all \d+ tools$/ }).click();
+  await page.getByRole("button", { name: /^Browse \d+ tools$/ }).click();
   await page.getByText("Local mode", { exact: true }).click();
   await page.getByRole("checkbox", { name: "Use TypeSafe Jev" }).check();
   await page.keyboard.press("Escape");
   const requests: string[] = [];
   page.on("request", (request) => { if (request.url().endsWith("/api/intent")) requests.push(request.method()); });
   await page.getByRole("textbox", { name: "Describe a task" }).fill("Format JSON");
-  await expect(page.getByRole("heading", { name: "Format JSON", exact: true })).toBeVisible();
+  await expect(page.getByLabel("Input text")).toBeVisible();
   expect(requests).toEqual([]);
   await page.getByRole("button", { name: "Ask Jev" }).click();
   await expect(page.getByText(/Jev is unavailable here/)).toBeVisible();
   expect(requests).toEqual(["GET"]);
-  await expect(page.getByRole("heading", { name: "Format JSON", exact: true })).toBeVisible();
+  await expect(page.getByLabel("Input text")).toBeVisible();
   const forbidden = await request.post("/api/intent", {
     headers: { origin: "https://example.com" }, data: { prompt: "Format JSON" },
   });
@@ -198,12 +197,12 @@ test("explicitly enabled and configured Jev receives only the command after loca
     await route.fulfill({ json: { source: "jev", plan: { steps: [{ tool: "jsonFormat", options: { indent: 4 } }] } } });
   });
   await page.goto("/");
-  await page.getByRole("button", { name: /^Browse all \d+ tools$/ }).click();
+  await page.getByRole("button", { name: /^Browse \d+ tools$/ }).click();
   await page.getByText("Local mode", { exact: true }).click();
   await page.getByRole("checkbox", { name: "Use TypeSafe Jev" }).check();
   await page.keyboard.press("Escape");
   await page.getByRole("textbox", { name: "Describe a task" }).fill("Format JSON");
-  await expect(page.getByRole("heading", { name: "Format JSON", exact: true })).toBeVisible();
+  await expect(page.getByLabel("Input text")).toBeVisible();
   expect(submitted).toBeUndefined();
   await page.getByRole("button", { name: "Ask Jev" }).click();
   await expect(page.getByText("jev", { exact: true })).toBeVisible();
@@ -233,16 +232,17 @@ test("background removal runs the real local model on a fixture and makes a tran
   expect(alpha[1]).toBeGreaterThan(180);
 });
 
-test("the built-in demo types the workflow, creates a ZIP, and ends on the comparison", async ({ page }) => {
+test("the sample portrait command creates a ZIP and ends on the comparison", async ({ page, request }) => {
   const external: string[] = [];
   page.on("request", (request) => {
     if (/^https?:/.test(request.url()) && !request.url().startsWith("http://127.0.0.1:")) external.push(request.url());
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Try the demo" }).click();
   const command = page.getByRole("textbox", { name: "Describe a task" });
-  await expect(command).toHaveValue(/^remove the background/, { timeout: 12_000 });
-  await expect(page.getByRole("list", { name: "Matched steps" })).toContainText("Create ZIP", { timeout: 15_000 });
+  const fixture = await request.get("/demo/portrait.webp");
+  await command.fill("Remove the background, crop to a square, compress to 200KB, then zip it");
+  await page.getByLabel("Select files").setInputFiles({ name: "portrait.webp", mimeType: "image/webp", buffer: await fixture.body() });
+  await command.press("Enter");
   await expectWorkflowResult(page, page.getByRole("link", { name: /morphkit.zip/ }), 25_000);
   const compare = page.getByRole("slider", { name: "Compare before and after" });
   await expect(compare).toBeVisible();
@@ -282,8 +282,8 @@ test("PDF text extraction and image OCR feed the text panel", async ({ page }) =
     context.fillText("LOCAL OCR", 45, 125);
     return canvas.toDataURL().split(",")[1];
   });
+  await page.getByRole("button", { name: "Do another" }).click();
   await command.fill("OCR this image");
-  await page.getByRole("heading", { name: "Read text from images" }).waitFor();
   await page.getByLabel("Select files").setInputFiles({ name: "text.png", mimeType: "image/png", buffer: Buffer.from(encoded, "base64") });
   await page.getByRole("button", { name: "Run tool" }).click();
   await expectWorkflowResult(page, page.getByLabel("Text result"), 20_000);
@@ -329,6 +329,7 @@ test("a narrow viewport can reload offline and run a workflow after an invalid i
   await page.getByLabel("Input text").fill("{invalid}");
   await page.getByRole("button", { name: "Run tool" }).click();
   await expect(page.getByRole("region", { name: "Workflow", exact: true }).getByRole("alert")).toContainText("Enter valid JSON");
+  await page.getByText("Settings and steps", { exact: true }).click();
   await page.getByRole("combobox", { name: "Choose a compatible step" }).selectOption("base64Encode");
   await page.getByRole("button", { name: "Add step" }).click();
   await page.getByLabel("Input text").fill('{"working":true}');
@@ -343,24 +344,29 @@ test("at 360px the light theme, suggestions and tool palette work from the keybo
   await page.goto("/");
   const command = page.getByRole("textbox", { name: "Describe a task" });
   const suggestions = page.getByRole("listbox", { name: "Command suggestions" });
-  await expect(page.getByText("Type what you want to do", { exact: true })).toBeVisible();
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(246, 244, 251)");
-  await expect(command).toHaveAttribute("placeholder", "Resize images to 800px wide");
+  await expect(page.getByText("Resize photos to 800 px wide", { exact: true })).toBeVisible();
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(244, 241, 234)");
+  await expect(command).toHaveCSS("font-size", "26px");
   expect(await page.evaluate(() => getComputedStyle(document.body, "::before").animationName)).toBe("none");
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(800);
 
   await command.fill("pixlate");
   await expect(suggestions.getByRole("option", { name: /Pixelate image/ })).toBeVisible();
   expect(await suggestions.getByRole("option").count()).toBeLessThanOrEqual(6);
   await command.press("Escape");
   await expect(suggestions).toBeHidden();
-  await expect(command).toHaveValue("pixlate");
+  await expect(command).toHaveText("pixlate");
+  await command.fill("pixlate image");
   await command.press("ArrowDown");
   await expect(suggestions.getByRole("option", { selected: true })).toContainText("Pixelate");
   await command.press("Enter");
-  await expect(page.getByRole("heading", { name: "Pixelate image" })).toBeFocused();
+  await expect(command).toBeFocused();
+  await expect(command).toContainText("Pixelate");
   await expect(page.getByRole("heading", { level: 1 })).toBeHidden();
 
+  await command.press("Tab");
+  await page.locator("body").click({ position: { x: 10, y: 150 } });
   await page.keyboard.press("/");
   const palette = page.getByRole("dialog", { name: "Tools" });
   const search = palette.getByRole("searchbox");
@@ -377,7 +383,7 @@ test("at 360px the light theme, suggestions and tool palette work from the keybo
 test("image results offer a draggable comparison and a ZIP of all transformed files", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/");
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(24, 21, 34)");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(18, 18, 17)");
   await page.getByRole("textbox", { name: "Describe a task" }).fill("Invert colors");
   const original = await fixtureImage(page);
   await page.getByLabel("Select files").setInputFiles([original, { ...original, name: "other.png" }]);
@@ -400,11 +406,11 @@ test("image results offer a draggable comparison and a ZIP of all transformed fi
 
 test("a query deep link preloads and runs a calculator", async ({ page }) => {
   await page.goto("/?q=Expression%20calculator");
-  await expect(page.getByRole("heading", { name: "Expression calculator" })).toBeVisible();
+  await expect(page.getByLabel("Input text")).toBeVisible();
   await page.getByLabel("Input text").fill("(2 + 3) ^ 2");
   await page.getByRole("button", { name: "Run tool" }).click();
   await expect(page.getByLabel("Text result")).toHaveValue("25");
-  await expect(page.getByRole("button", { name: "Copy result" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copy" })).toBeVisible();
 });
 
 test("dedicated pages publish metadata and accept a pasted text pair", async ({ page, request }) => {
@@ -421,7 +427,7 @@ test("dedicated pages publish metadata and accept a pasted text pair", async ({ 
 
 test("a favorite remains pinned and recently opened tools survive a reload", async ({ page }) => {
   await page.goto("/");
-  const browse = page.getByRole("button", { name: /^Browse all \d+ tools$/ });
+  const browse = page.getByRole("button", { name: /^Browse \d+ tools$/ });
   const palette = page.getByRole("dialog", { name: "Tools" });
   await browse.click();
   const search = palette.getByRole("searchbox");
@@ -451,7 +457,7 @@ test("the new ICO and image GIF tools encode real downloadable bytes", async ({ 
   await page.getByLabel("Select files").setInputFiles([fixture, { ...fixture, name: "other.png" }]);
   await page.getByRole("button", { name: "Run tool" }).click();
   pending = page.waitForEvent("download");
-  await page.getByRole("link", { name: /source.gif/ }).click();
+  await page.getByRole("link", { name: "Download source.gif" }).click();
   const gif = await readFile((await (await pending).path())!);
   expect(gif.subarray(0, 6).toString()).toBe("GIF89a");
 });
@@ -482,4 +488,117 @@ test("video frames use the local media engine and produce PNG files", async ({ p
   const frame = page.getByRole("img", { name: "tones-frame-1.png", exact: true });
   await expectWorkflowResult(page, frame, 26_000);
   expect(await frame.evaluate((image: HTMLImageElement) => image.decode().then(() => image.naturalWidth))).toBeGreaterThan(1);
+});
+
+test("resize parameters are inline, scrubbable, editable and applied on Enter", async ({ page }) => {
+  await page.goto("/");
+  const editor = page.getByRole("textbox", { name: "Describe a task" });
+  await editor.fill("Resize photos to 80 px wide, then convert to WebP");
+  const width = editor.getByRole("button", { name: "Width in pixels" });
+  await expect(width).toHaveText("80 px");
+  const rect = await width.boundingBox();
+  if (!rect) throw new Error("The inline width token has no bounds.");
+  const x = rect.x + rect.width / 2;
+  const y = rect.y + rect.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 40, y, { steps: 4 });
+  await page.mouse.up();
+  await expect(width).toHaveText("90 px");
+  await width.focus();
+  await width.press("ArrowUp");
+  await expect(width).toHaveText("91 px");
+  await width.press("Control+z");
+  await expect(width).toHaveText("90 px");
+  await width.press("Control+Shift+z");
+  await expect(width).toHaveText("91 px");
+  await width.click();
+  const number = editor.getByRole("spinbutton", { name: "Width in pixels" });
+  await number.fill("72");
+  await number.press("Enter");
+  await expect(width).toHaveText("72 px");
+  await editor.getByRole("combobox", { name: "Format", exact: true }).selectOption("png");
+  await page.getByLabel("Select files").setInputFiles(await fixtureImage(page));
+  await expect(editor.getByRole("button", { name: "[source.png]" })).toBeVisible();
+  await editor.press("Enter");
+  const receipt = page.getByRole("region", { name: "Result" });
+  await expect(receipt.getByRole("heading", { level: 1 })).toContainText("Resized 1 photo to 72 px");
+  await expect(receipt).toContainText("never left this device");
+  const image = receipt.getByRole("img", { name: "source.png" });
+  expect(await image.evaluate(async (node: HTMLImageElement) => { await node.decode(); return node.naturalWidth; })).toBe(72);
+});
+
+test("dropping a photo outside the editor proposes a sentence and fills its slot", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const fixture = await fixtureImage(page);
+  await page.locator(".sentence-header").evaluate((target, encoded) => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0))],
+      "dropped.png", { type: "image/png" }));
+    target.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer }));
+  }, fixture.buffer.toString("base64"));
+  const editor = page.getByRole("textbox", { name: "Describe a task" });
+  await expect(editor).toContainText("Convert");
+  await expect(editor.getByRole("button", { name: "[dropped.png]" })).toBeVisible();
+  await expect(editor.getByRole("combobox", { name: "Format", exact: true })).toHaveValue("webp");
+  await editor.press("Enter");
+  await expect(page.getByRole("link", { name: "Download dropped.webp" })).toBeVisible();
+});
+
+test("plain-text paste, undo and redo preserve the command and its caret", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const editor = page.getByRole("textbox", { name: "Describe a task" });
+  await page.keyboard.press("Control+k");
+  await expect(editor).toBeFocused();
+  await expect(page.locator(".idle-sentence")).toBeHidden();
+  await editor.fill("Format JSON");
+  await editor.press("End");
+  await editor.evaluate((node) => {
+    const clipboard = new DataTransfer();
+    clipboard.setData("text/plain", " with 4\nspaces");
+    clipboard.setData("text/html", "<i> with 4 spaces</i>");
+    node.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: clipboard }));
+  });
+  await expect(editor).toContainText("with 4 spaces");
+  await expect(editor.locator("i")).toHaveCount(0);
+  await editor.press("Control+z");
+  await expect(editor).toHaveText("Format JSON");
+  await editor.press("Control+Shift+z");
+  await expect(editor).toContainText("with 4 spaces");
+});
+
+test("IME composition can replace a selection and continue typing", async ({ page }) => {
+  await page.goto("/");
+  const editor = page.getByRole("textbox", { name: "Describe a task" });
+  await editor.click();
+  await expect(editor).toHaveAttribute("aria-placeholder", "Describe a task");
+  await expect(editor).toBeFocused();
+  await editor.fill("Format JSON with 2 spaces");
+  await expect(editor.getByRole("button", { name: "Spaces per indent" })).toBeVisible();
+  await editor.press("Control+a");
+  const session = await page.context().newCDPSession(page);
+  await session.send("Input.imeSetComposition", { text: "にほん", selectionStart: 3, selectionEnd: 3 });
+  await session.send("Input.insertText", { text: "日本" });
+  await expect(editor).toHaveText("日本");
+  await editor.pressSequentially(" PDF");
+  await expect(editor).toHaveText("日本 PDF");
+});
+
+test("quoted text parameters can be edited and used without a model", async ({ page }) => {
+  await page.goto("/");
+  const editor = page.getByRole("textbox", { name: "Describe a task" });
+  await editor.fill("Find and replace 'draft' with 'final' in text");
+  const replacement = editor.getByRole("button", { name: "Replace with" });
+  await expect(editor.getByRole("button", { name: "Find", exact: true })).toHaveText("draft");
+  await expect(replacement).toHaveText("final");
+  await replacement.click();
+  const value = editor.getByRole("textbox", { name: "Replace with" });
+  await value.fill("published");
+  await value.press("Enter");
+  await expect(replacement).toHaveText("published");
+  await page.getByRole("textbox", { name: "Input text", exact: true }).fill("The draft is ready.");
+  await editor.press("Enter");
+  await expect(page.getByRole("textbox", { name: "Text result" })).toHaveValue("The published is ready.");
 });

@@ -1,24 +1,28 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ToolId } from "@/lib/tools";
 import type { MorphKit as Workspace } from "./morphkit";
-import { CommandMark, StudioExamples, StudioHeader, StudioHero } from "./studio-chrome";
+import { SentenceExamples, SentenceHeader, useIdleSentence } from "./sentence-chrome";
 
-type Action = "focus" | "tools" | "demo";
+type Action = "focus" | "tools";
 
-export function LaunchMorphKit({ total, tool }: { total: number; tool?: { id: ToolId; title: string; description: string; examples: string[] } }) {
+export function LaunchMorphKit({ total, tool }: { total: number; tool?: { id: ToolId; title: string; sentence: string } }) {
   const [component, setComponent] = useState<typeof Workspace>();
   const [command, setCommand] = useState("");
   const [action, setAction] = useState<Action>();
+  const [files, setFiles] = useState<File[]>();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(Boolean(tool));
+  const idle = useIdleSentence(!action && !tool);
+  const pending = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
+      if (event.isComposing) return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault(); setAction("focus"); setLoading(true);
-      } else if (event.key === "/" && !(event.target instanceof HTMLInputElement)) {
+      } else if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey && !pending.current?.textContent) {
         event.preventDefault(); setAction("tools"); setLoading(true);
       }
     }
@@ -42,31 +46,36 @@ export function LaunchMorphKit({ total, tool }: { total: number; tool?: { id: To
     return () => { mounted = false; };
   }, [loading]);
 
+  if (component) {
+    const Loaded = component;
+    return <Loaded initialTool={tool?.id} initialCommand={command} initialFiles={files} activate={action} />;
+  }
+
   function start(next: Action, value = command) {
     setAction(next); setCommand(value); setError(""); setLoading(true);
   }
 
-  if (component) {
-    const Loaded = component;
-    return <Loaded initialTool={tool?.id} initialCommand={command} activate={action} />;
-  }
-
-  return <main className="workspace" data-view={tool ? "tool" : "home"}>
-    <StudioHeader total={total} onBrowse={() => start("tools")} />
-    {!tool && <StudioHero onDemo={() => start("demo")} />}
-    <form className="command-form" onSubmit={(event) => { event.preventDefault(); start("focus"); }}>
-      <label htmlFor="launch-command">Type what you want to do</label>
-      <div className="command-input">
-        <CommandMark />
-        <input id="launch-command" aria-label="Describe a task" autoComplete="off" value={command || (tool?.title ?? "")}
-          placeholder="Resize images to 800px wide" maxLength={500}
-          onFocus={() => start("focus")} onChange={(event) => start("focus", event.target.value)} />
-        <kbd className="command-key" aria-hidden="true">Ctrl K</kbd>
+  return <main className="sentence-page"
+    onDragOver={(event) => { if (event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
+    onDrop={(event) => {
+      if (!event.dataTransfer.files.length) return;
+      event.preventDefault();
+      setFiles(Array.from(event.dataTransfer.files));
+      start("focus");
+    }}>
+    <SentenceHeader total={total} browse={() => start("tools")} />
+    <section className="sentence-stage" aria-label="Command and tools">
+      {tool && <h1 className="sr-only">{tool.title}</h1>}
+      <div className="editor-frame">
+        {!action && !tool && <span className="idle-sentence" aria-hidden="true">{idle}<span className="idle-caret" /></span>}
+        <div ref={pending} className="sentence-editor" role="textbox" aria-label="Describe a task" aria-multiline="false"
+          contentEditable suppressContentEditableWarning spellCheck={false} enterKeyHint="go"
+          onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) event.preventDefault(); }}
+          onFocus={() => start("focus")}
+          onInput={(event) => start("focus", (event.currentTarget.textContent ?? "").slice(0, 500))}>{tool?.sentence}</div>
       </div>
-    </form>
-    {tool ? <div className="launch-info"><h1>{tool.title}</h1><p>{tool.description}</p>
-      {tool.examples.map((example) => <button type="button" key={example} onClick={() => start("focus", example)}>{example}</button>)}</div> :
-      <StudioExamples onExample={(example) => start("focus", example)} />}
-    {error && <p role="alert">{error}</p>}
+      <SentenceExamples choose={(example) => start("focus", example)} />
+      {error && <p role="alert">{error}</p>}
+    </section>
   </main>;
 }

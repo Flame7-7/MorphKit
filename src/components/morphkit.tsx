@@ -1,422 +1,517 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { classifyLocal, rankClause } from "@/lib/intent";
-import { demoCommand, typeDemo } from "@/lib/demo";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { rankClause, stepFromClause } from "@/lib/intent";
 import type { PlannerProgress } from "@/lib/local-planner";
 import { planLocally, resetLocalPlanner } from "@/lib/planner-client";
 import type { ToolData } from "@/lib/runner";
-import { toolDetails, toolIds, type ToolId } from "@/lib/tools";
-import { MAX_PROMPT, parsePlan, type Plan, type Source } from "@/lib/workflow";
+import { accepts, acceptsFiles, toolDetails, toolIds, type ToolId } from "@/lib/tools";
+import { MAX_BYTES, MAX_FILES, MAX_PROMPT, MAX_STEPS, MAX_TEXT, parsePlan, type Plan, type Source } from "@/lib/workflow";
+import { splitTextPair } from "@/tools/types";
 import { commandSuggestions } from "./command-discovery";
-import { CommandMark, StudioExamples, StudioHeader, StudioHero } from "./studio-chrome";
+import { FileThumbnail, MediaPreview } from "./media-preview";
+import { Receipt } from "./receipt";
+import { SentenceExamples, SentenceHeader, useIdleSentence } from "./sentence-chrome";
+import { SentenceEditor, type SentenceHistory } from "./sentence-editor";
+import { completedSentence, fileLabel, filesKind, fileStart, isFileKind, replaceValue, scoreSentence, sentenceNodes,
+  starterPlan, starterSentence, type FieldToken } from "./sentence-model";
+import { SentenceToken } from "./sentence-token";
 import { readToolList, writeToolList } from "./tool-history";
 import { ToolPalette } from "./tool-palette";
-import { Workbench } from "./workbench";
+import { useWorkflow } from "./use-workflow";
 
-type Match = { command: string; plan: Plan; source: Source; key: string };
+type Match = { command: string; plan: Plan; source: Source };
 type Notice = { text: string; error?: boolean };
 
-function makeMatch(command: string, plan: Plan, source: Source): Match {
-  return { command, plan, source, key: JSON.stringify(plan) };
-}
-
 function showTools(dialog: HTMLDialogElement | null) {
-  if (!dialog) return;
-  if (!dialog.open) dialog.showModal();
-  dialog.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
+  if (dialog && !dialog.open) dialog.showModal();
+  dialog?.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
 }
 
-export function MorphKit({ initialTool, initialCommand = "", activate }: {
+export function MorphKit({ initialTool, initialCommand = "", initialFiles, activate }: {
   initialTool?: ToolId;
   initialCommand?: string;
-  activate?: "focus" | "tools" | "demo";
+  initialFiles?: File[];
+  activate?: "focus" | "tools";
 }) {
-  const initialTitle = initialCommand || (initialTool ? toolDetails(initialTool).title : "");
-  const [prompt, setPrompt] = useState(initialTitle);
-  const [active, setActive] = useState<Match | undefined>(() => initialTool && !initialCommand ?
-    makeMatch(initialTitle, parsePlan({ steps: [{ tool: initialTool }] }), "manual") : undefined);
+  const initial = initialCommand || (initialTool ? starterSentence(initialTool) : "");
+  const [prompt, setPrompt] = useState(initial);
+  const [match, setMatch] = useState<Match | undefined>(() => initialTool && !initialCommand
+    ? { command: initial.trim(), plan: starterPlan(initialTool), source: "manual" } : undefined);
   const [draft, setDraft] = useState<ToolData>();
   const [useAI, setUseAI] = useState(true);
-  const [plannerProgress, setPlannerProgress] = useState<PlannerProgress>();
-  const [demoPlaying, setDemoPlaying] = useState(false);
-  const [autoRun, setAutoRun] = useState(false);
   const [useJev, setUseJev] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [planning, setPlanning] = useState(false);
+  const [plannerProgress, setPlannerProgress] = useState<PlannerProgress>();
   const [notice, setNotice] = useState<Notice>();
-  const [unmatched, setUnmatched] = useState("");
-  const [focusCount, setFocusCount] = useState(0);
-  const [showSuggestions, setShowSuggestions] = useState(() => activate === "focus" && Boolean(initialCommand.trim()));
-  const [highlighted, setHighlighted] = useState(-1);
+  const [suggest, setSuggest] = useState(true);
+  const [highlight, setHighlight] = useState(-1);
   const [recents, setRecents] = useState(() => readToolList("recents"));
-  const command = useRef<HTMLInputElement>(null);
-  const surface = useRef<HTMLElement>(null);
+  const [focused, setFocused] = useState(false);
+  const [fileMenu, setFileMenu] = useState(false);
+  const [proposing, setProposing] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [extraStep, setExtraStep] = useState<ToolId | "">("");
+  const editor = useRef<HTMLDivElement>(null);
+  const history = useRef<SentenceHistory>(null);
+  const picker = useRef<HTMLInputElement>(null);
   const palette = useRef<HTMLDialogElement>(null);
-  const pointerOnControl = useRef(false);
+  const fileToken = useRef<HTMLButtonElement>(null);
   const pending = useRef<AbortController | null>(null);
-  const localRequest = useRef<{ query: string; task: Promise<Plan>; abort: AbortController } | null>(null);
-  const direct = useRef(initialTool && !initialCommand ? initialTitle : "");
-  const demo = useRef<AbortController | null>(null);
+  const proposed = useRef<AbortController | null>(null);
+  const local = useRef<{ command: string; task: Promise<Plan | undefined>; abort: AbortController } | null>(null);
+  const pinned = useRef(initialTool && !initialCommand ? initial.trim() : "");
   const query = prompt.trim();
-  const waitingForMatch = Boolean(active && active.command !== query);
-  const firstTool = active && toolDetails(active.plan.steps[0].tool);
-  const chain = Boolean(active && active.plan.steps.length > 1);
-  const suggestions = showSuggestions && !demoPlaying ? commandSuggestions(query) : [];
-  const selected = highlighted < 0 ? undefined : suggestions[highlighted];
+  const active = match?.command === query ? match : undefined;
+  const plan = active?.plan;
+  const first = plan && toolDetails(plan.steps[0].tool);
+  const fileKind = first && isFileKind(first.input) ? first.input : undefined;
+  const files = draft && "files" in draft && fileKind && accepts(fileKind, draft.kind) ? draft.files : [];
+  const now = useWorkflow();
+  const idle = useIdleSentence(!prompt && !focused);
+  const nodes = useMemo(() => sentenceNodes(prompt, plan), [prompt, plan]);
+  const inputKind = draft?.kind;
+  const busy = now.running || planning;
+  const ending = plan && toolDetails(plan.steps[plan.steps.length - 1].tool).output;
+  const canAppend = plan && plan.steps.length < MAX_STEPS;
+  const alternatives = useMemo(() => {
+    if (!query || !suggest || proposing || active?.source === "manual" || active?.source === "ai-local" || active?.source === "jev") return [];
+    const ranks = rankClause(query, query, inputKind);
+    if (plan && !(ranks.length > 1 && ranks[0].score < 65 && ranks[0].score - ranks[1].score <= 4)) return [];
+    return [...new Set([...commandSuggestions(query).map(({ tool }) => tool), ...ranks.map(({ id }) => id)])]
+      .slice(0, 3).map((id) => ({ id, sentence: starterSentence(id) }));
+  }, [query, suggest, proposing, active?.source, plan, inputKind]);
+
+  const updatePlannerProgress = useEffectEvent((report: PlannerProgress) => setPlannerProgress(report));
+  useEffect(() => {
+    if (!query || proposed.current || pinned.current === query) return;
+    const abort = new AbortController();
+    const timer = window.setTimeout(() => {
+      // Project the validated scoring result while the browser model is still starting.
+      try {
+        const parsed = scoreSentence(query, inputKind);
+        setMatch((prior) => prior?.command === query && prior.source !== "regex"
+          ? prior : { command: query, plan: parsed, source: "regex" });
+      } catch { /* The ambiguity links stay available while the user edits. */ }
+      if (!useAI || query.length < 3) return;
+      const task = planLocally(query, abort.signal, (report) => updatePlannerProgress(report)).catch(() => undefined);
+      local.current = { command: query, task, abort };
+      void task.then((result) => {
+        if (abort.signal.aborted) return;
+        if (result && pinned.current !== query && pending.current === null) setMatch({ command: query, plan: result, source: "ai-local" });
+        setPlannerProgress(undefined);
+      });
+    }, 200);
+    return () => { clearTimeout(timer); abort.abort(); };
+  }, [query, inputKind, useAI]);
 
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
       if (event.isComposing) return;
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         palette.current?.close();
-        command.current?.focus();
-      }
-      if (event.key === "/" && !event.altKey && !event.ctrlKey && !event.metaKey && !palette.current?.open) {
+        editor.current?.focus();
+      } else if (event.key === "/" && !event.altKey && !event.ctrlKey && !event.metaKey && !palette.current?.open) {
         const editable = event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable]");
-        if (editable && !(event.target === command.current && !command.current.value)) return;
+        if (editable && (event.target !== editor.current || editor.current.textContent)) return;
         event.preventDefault();
         showTools(palette.current);
       }
     }
     window.addEventListener("keydown", shortcut);
-    if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
-      void navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => undefined);
-    }
     return () => {
       window.removeEventListener("keydown", shortcut);
       pending.current?.abort();
-      demo.current?.abort();
+      proposed.current?.abort();
+      local.current?.abort.abort();
     };
   }, []);
 
-  useEffect(() => {
-    if (!query || direct.current === query) return;
-    const timeout = window.setTimeout(() => {
-      try {
-        const next = makeMatch(query, classifyLocal(query, draft?.kind), "regex");
-        setActive((previous) => previous?.command === query ? previous : next);
-      } catch {
-        setUnmatched(query);
-      }
-    }, 180);
-    const abort = new AbortController();
-    const local = window.setTimeout(() => {
-      if (!useAI || demoPlaying || query.length < 3 || direct.current === query || localRequest.current?.query === query) return;
-      const task = planLocally(query, abort.signal, setPlannerProgress);
-      localRequest.current = { query, task, abort };
-      void task.then((plan) => {
-        if (!abort.signal.aborted) setActive(makeMatch(query, plan, "ai-local"));
-      }).catch(() => undefined).finally(() => {
-        if (!abort.signal.aborted) setPlannerProgress(undefined);
-      });
-    }, 550);
-    return () => {
-      window.clearTimeout(timeout);
-      window.clearTimeout(local);
-      abort.abort();
-    };
-  }, [query, useAI, demoPlaying, draft?.kind]);
-
-  useEffect(() => {
-    if (focusCount > 0) surface.current?.querySelector<HTMLElement>("[data-tool-heading]")?.focus();
-  }, [focusCount]);
-
   useEffect(() => { writeToolList("recents", recents); }, [recents]);
-
-  function cancelRequest() {
-    pending.current?.abort();
-    pending.current = null;
-    setBusy(false);
-  }
 
   function remember(id: ToolId) {
     setRecents((previous) => [id, ...previous.filter((item) => item !== id)].slice(0, 8));
   }
 
-  function pinPlan() {
-    if (active) remember(active.plan.steps[0].tool);
-    localRequest.current?.abort.abort();
-    direct.current = query;
-    cancelRequest();
-    setPlannerProgress(undefined);
+  function focusEditor() {
+    requestAnimationFrame(() => {
+      if (!editor.current) return;
+      editor.current.focus();
+      const selection = getSelection();
+      selection?.selectAllChildren(editor.current);
+      selection?.collapseToEnd();
+    });
   }
 
-  function changePrompt(value: string) {
-    cancelRequest();
-    demo.current?.abort();
-    demo.current = null;
-    setDemoPlaying(false);
-    setAutoRun(false);
-    localRequest.current?.abort.abort();
-    localRequest.current = null;
-    direct.current = "";
+  const cancelPlanning = useCallback(() => {
+    pending.current?.abort();
+    pending.current = null;
+    local.current?.abort.abort();
+    local.current = null;
+    setPlanning(false);
     setPlannerProgress(undefined);
-    setShowSuggestions(false);
-    setHighlighted(-1);
-    setPrompt(value);
+  }, []);
+
+  function setCommand(value: string) {
+    cancelPlanning();
+    proposed.current?.abort();
+    proposed.current = null;
+    pinned.current = "";
+    setProposing(false);
+    setSuggest(true);
+    setHighlight(-1);
     setNotice(undefined);
-    if (!value.trim()) {
-      setActive(undefined);
-      setDraft(undefined);
-    }
+    setExtraStep("");
+    setFileMenu(false);
+    setPrompt(value);
+    now.clearResult();
   }
 
-  async function playDemo() {
-    changePrompt("");
-    const request = new AbortController();
-    demo.current = request;
-    setDemoPlaying(true);
-    try {
-      const response = await fetch("/demo/portrait.webp", { signal: request.signal });
-      if (!response.ok) throw new Error("The demo photo could not load.");
-      const blob = await response.blob();
-      request.signal.throwIfAborted();
-      const file = new File([blob], "portrait.webp", { type: "image/webp" });
-      setDraft({ kind: "images", files: [file] });
-      await typeDemo(request.signal, setPrompt);
-      direct.current = demoCommand;
-      setActive(makeMatch(demoCommand, classifyLocal(demoCommand), "regex"));
-      setAutoRun(true);
-    } catch (error) {
-      if (!request.signal.aborted) setNotice({ text: error instanceof Error ? error.message : "The demo could not start.", error: true });
-    } finally {
-      if (demo.current === request) {
-        demo.current = null;
-        setDemoPlaying(false);
-      }
-    }
-  }
-
-  const start = useEffectEvent((action: typeof activate) => {
-    if (action === "tools") showTools(palette.current);
-    if (action === "focus") command.current?.focus();
-    if (action === "demo") void playDemo();
-  });
-  useEffect(() => { start(activate); }, [activate]);
-
-  function clear() {
-    changePrompt("");
-    command.current?.focus();
-  }
-
-  function openExample(value: string) {
-    changePrompt(value);
-    try { setActive(makeMatch(value, classifyLocal(value, draft?.kind), "regex")); }
-    catch (error) { setNotice({ text: error instanceof Error ? error.message : "Couldn’t match a tool.", error: true }); }
-    command.current?.focus();
+  function pin(command: string, updated: Plan, source: Source) {
+    cancelPlanning();
+    pinned.current = command.trim();
+    setPrompt(command);
+    setMatch({ command: command.trim(), plan: updated, source });
+    setSuggest(false);
+    setHighlight(-1);
+    now.clearResult();
   }
 
   function chooseTool(id: ToolId) {
-    remember(id);
-    const title = toolDetails(id).title;
-    changePrompt(title);
-    direct.current = title;
-    setActive(makeMatch(title, parsePlan({ steps: [{ tool: id }] }), "manual"));
+    if (now.running) return;
+    setCommand("");
+    pin(starterSentence(id), starterPlan(id), "manual");
+    if (draft && !accepts(toolDetails(id).input, draft.kind)) setDraft(undefined);
     palette.current?.close();
-    setFocusCount((count) => count + 1);
+    remember(id);
+    focusEditor();
   }
 
-  function chooseSuggestion(item: ReturnType<typeof commandSuggestions>[number]) {
-    chooseTool(item.tool);
+  function chooseExample(example: string, input?: ToolData) {
+    setCommand(example);
+    try { pin(example, scoreSentence(example, input?.kind), "regex"); }
+    catch { /* Leave the example editable and let the planner resolve it. */ }
+    setDraft(input);
+    focusEditor();
   }
 
-  function dismissSuggestions() {
-    setShowSuggestions(false);
-    setHighlighted(-1);
-  }
-
-  function commandKey(event: ReactKeyboardEvent<HTMLInputElement>) {
-    if (event.nativeEvent.isComposing) return;
-    if (event.key === "Escape") {
-      if (suggestions.length) {
-        event.preventDefault();
-        dismissSuggestions();
-      } else if (prompt) {
-        event.preventDefault();
-        clear();
+  async function attach(added: File[]) {
+    if (busy || !added.length) return;
+    const kind = filesKind(added);
+    let current = active;
+    if (!current && query) {
+      try { current = { command: query, plan: scoreSentence(query, kind), source: "regex" }; }
+      catch { /* Propose a starter for the files instead. */ }
+    }
+    const expected = current && toolDetails(current.plan.steps[0].tool).input;
+    const compatible = expected && isFileKind(expected) && accepts(expected, kind);
+    const next = compatible ? [...files, ...added] : added;
+    const size = next.reduce((total, file) => total + file.size, 0);
+    const media = kind === "video" || kind === "audio";
+    if (next.length > (media ? 4 : MAX_FILES) || size > (media ? 48 * 1024 * 1024 : MAX_BYTES)) {
+      setNotice({ text: media ? "Use up to four media files and 48 MiB total." : "Use up to 24 files and 60 MiB total.", error: true });
+      return;
+    }
+    const target = compatible && expected ? expected : kind;
+    setDraft({ kind: target, files: next });
+    setNotice(undefined);
+    now.clearResult();
+    if (compatible && current) {
+      if (!active) pin(prompt, current.plan, current.source);
+      return;
+    }
+    const { tool, prompt: sentence } = fileStart[kind];
+    const nextPlan = parsePlan({ steps: [stepFromClause(tool, sentence)] });
+    setCommand("");
+    setProposing(true);
+    const animation = new AbortController();
+    proposed.current = animation;
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      for (let i = 1; i <= sentence.length && !animation.signal.aborted; i++) {
+        setPrompt(sentence.slice(0, i));
+        await new Promise((resolve) => setTimeout(resolve, 22));
       }
     }
-    if ((event.key === "ArrowDown" || event.key === "ArrowUp") && (suggestions.length || query)) {
-      const count = suggestions.length || commandSuggestions(query).length;
-      if (!count) return;
-      event.preventDefault();
-      setShowSuggestions(true);
-      const next = event.key === "ArrowDown" ? 1 : -1;
-      setHighlighted((index) => index < 0 ? (next > 0 ? 0 : count - 1) : (index + next + count) % count);
-    }
-    if (event.key === "Enter" && selected && !busy) {
-      event.preventDefault();
-      chooseSuggestion(selected);
-    }
-    if (event.key === "Tab") dismissSuggestions();
+    if (animation.signal.aborted) return;
+    proposed.current = null;
+    setProposing(false);
+    pin(sentence, nextPlan, "manual");
+    focusEditor();
   }
 
-  function openLocal() {
+  const start = useEffectEvent(() => {
+    if (activate === "tools") showTools(palette.current);
+    if (activate === "focus") editor.current?.focus();
+    if (initialFiles?.length) void attach(initialFiles);
+  });
+  useEffect(() => { start(); }, []);
+
+  function setFileList(next: File[]) {
+    if (fileKind) setDraft({ kind: fileKind, files: next });
+    now.clearResult();
+  }
+
+  function updateField(token: FieldToken, value: string | number | undefined) {
+    if (!plan || !active || busy) return;
+    const steps = plan.steps.map((step, index) => {
+      if (index !== token.step) return step;
+      const options = { ...step.options };
+      if (value === undefined) delete options[token.name];
+      else options[token.name] = value;
+      return { ...step, options };
+    });
     try {
-      if (active?.command !== query) setActive(makeMatch(query, classifyLocal(query), "regex"));
-      setFocusCount((count) => count + 1);
+      const validated = parsePlan({ steps });
+      const replacement = replaceValue(token, value);
+      if (token.value !== value) history.current?.checkpoint();
+      pin(prompt.slice(0, token.start) + replacement + prompt.slice(token.end), validated, active.source);
+      setNotice(undefined);
     } catch (error) {
-      setNotice({ text: error instanceof Error ? error.message : "Couldn’t match a tool.", error: true });
+      setNotice({ text: error instanceof Error ? error.message : "Check this setting.", error: true });
     }
   }
 
-  async function resolveCommand() {
+  function appendStep() {
+    if (!extraStep || !plan || !active) return;
+    try {
+      const extended = parsePlan({ steps: [...plan.steps, ...starterPlan(extraStep).steps] });
+      pin(query + ", then " + starterSentence(extraStep).replace(/^./, (letter) => letter.toLowerCase()), extended, active.source);
+      setExtraStep("");
+      focusEditor();
+    } catch (error) {
+      setNotice({ text: error instanceof Error ? error.message : "This step is incompatible.", error: true });
+    }
+  }
+
+  async function submit() {
+    if (!query || busy || proposed.current || pending.current) return;
+    setSuggest(false);
+    setHighlight(-1);
+    setNotice(undefined);
     const request = new AbortController();
     pending.current = request;
-    setBusy(true);
+    setPlanning(true);
     try {
-      if (useAI && direct.current !== query) {
-        const existing = localRequest.current;
-        const task = existing?.query === query ? existing.task : planLocally(query, request.signal, setPlannerProgress);
-        if (existing?.query !== query) localRequest.current = { query, task, abort: request };
-        const plan = await task.catch(() => undefined);
-        if (request.signal.aborted) return;
-        if (plan) {
-          setActive(makeMatch(query, plan, "ai-local"));
-          setFocusCount((count) => count + 1);
-          return;
+      let resolved = active;
+      if (pinned.current !== query && resolved?.source !== "ai-local") {
+        if (useAI) {
+          const existing = local.current?.command === query ? local.current.task
+            : planLocally(query, request.signal, setPlannerProgress).catch(() => undefined);
+          const planned = await existing;
+          request.signal.throwIfAborted();
+          if (planned) resolved = { command: query, plan: planned, source: "ai-local" };
+        }
+        if (useJev && resolved?.source !== "ai-local") {
+          try {
+            const configuration = await fetch("/api/intent", { signal: request.signal, cache: "no-store" });
+            const { configured } = await configuration.json() as { configured?: boolean };
+            if (!configured) setNotice({ text: "Jev is unavailable here. Using the local parser." });
+            else {
+              const response = await fetch("/api/intent", {
+                method: "POST", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ prompt: query }),
+                signal: AbortSignal.any([request.signal, AbortSignal.timeout(6000)]),
+              });
+              const answer = await response.json() as { plan?: unknown; source?: string; notice?: string };
+              if (!response.ok) throw new Error("Jev could not resolve the request.");
+              request.signal.throwIfAborted();
+              resolved = { command: query, plan: parsePlan(answer.plan), source: answer.source === "jev" ? "jev" : "regex" };
+              if (typeof answer.notice === "string") setNotice({ text: answer.notice });
+            }
+          } catch {
+            request.signal.throwIfAborted();
+            setNotice({ text: "Jev is unavailable. Using the local parser." });
+          }
         }
       }
-      if (!useJev) { openLocal(); return; }
-      const configuration = await fetch("/api/intent", { signal: request.signal, cache: "no-store" });
-      const { configured } = await configuration.json() as { configured?: boolean };
-      if (!configured) {
-        setNotice({ text: "Jev is unavailable here. Using the local parser." });
-        openLocal();
-        return;
+      resolved ??= { command: query, plan: scoreSentence(query, draft?.kind), source: "regex" };
+      pinned.current = query;
+      setMatch(resolved);
+      remember(resolved.plan.steps[0].tool);
+      await now.run(resolved.plan, draft);
+    } catch (error) {
+      if (!request.signal.aborted) {
+        setSuggest(true);
+        setNotice({ text: error instanceof Error ? error.message : "Couldn’t match a tool.", error: true });
       }
-      const response = await fetch("/api/intent", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: query }),
-        signal: AbortSignal.any([request.signal, AbortSignal.timeout(6000)]),
-      });
-      const answer = await response.json() as { plan?: unknown; source?: string; notice?: string };
-      if (!response.ok) throw new Error("Jev could not resolve the request.");
-      if (request.signal.aborted) return;
-      setActive(makeMatch(query, parsePlan(answer.plan), answer.source === "jev" ? "jev" : "regex"));
-      if (typeof answer.notice === "string") setNotice({ text: answer.notice });
-      setFocusCount((count) => count + 1);
-    } catch {
-      if (request.signal.aborted) return;
-      setNotice({ text: "Jev is unavailable. MorphKit is using its local tools." });
-      openLocal();
     } finally {
       if (pending.current === request) {
         pending.current = null;
-        setBusy(false);
+        setPlanning(false);
         setPlannerProgress(undefined);
       }
     }
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!query || busy || demoPlaying) return;
-    setShowSuggestions(false);
-    setHighlighted(-1);
-    setNotice(undefined);
-    if (active?.command === query && active.source !== "regex") openLocal();
-    else void resolveCommand();
+  function editorKey(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (event.key === "Escape") {
+      setSuggest(false);
+      setHighlight(-1);
+      return;
+    }
+    if ((event.key === "ArrowDown" || event.key === "ArrowUp") && alternatives.length) {
+      event.preventDefault();
+      const direction = event.key === "ArrowDown" ? 1 : -1;
+      setHighlight((current) => current < 0 ? (direction === 1 ? 0 : alternatives.length - 1)
+        : (current + direction + alternatives.length) % alternatives.length);
+    }
+    if (event.key === "Enter") {
+      event.preventDefault();
+      if (alternatives[highlight]) chooseTool(alternatives[highlight].id);
+      else void submit();
+    }
   }
 
-  const ranked = query && !demoPlaying ? rankClause(query, query, draft?.kind) : [];
-  const uncertain = query && !demoPlaying && (unmatched === query && active?.command !== query ||
-    ranked.length > 1 && ranked[0].score < 65 && ranked[0].score - ranked[1].score <= 4);
-  const alternatives = uncertain ? [...new Set([...ranked.map(({ id }) => id),
-    ...commandSuggestions(query).map(({ tool }) => tool)])].slice(0, 3) : [];
+  function reset() {
+    setCommand("");
+    setDraft(undefined);
+    setMatch(undefined);
+    focusEditor();
+  }
+
+  const hasSettings = plan?.steps.some(({ tool }) => Object.keys(toolDetails(tool).fields).length);
+  const progress = now.running ? { step: now.progress, fraction: now.toolProgress?.progress ?? .45 } : undefined;
   const settings = <details className="palette-mode">
     <summary>{useJev ? "Jev enabled" : "Local mode"}</summary>
-    <label className="mode-option"><input type="checkbox" checked={useAI} onChange={(event) => {
-      cancelRequest();
-      localRequest.current?.abort.abort();
-      localRequest.current = null;
-      setPlannerProgress(undefined);
+    <label><input type="checkbox" checked={useAI} onChange={(event) => {
+      cancelPlanning();
       setUseAI(event.target.checked);
       if (event.target.checked) resetLocalPlanner();
     }} /> Use browser AI</label>
-    <label className="mode-option"><input type="checkbox" checked={useJev} onChange={(event) => {
-      cancelRequest();
-      setNotice(undefined);
-      setUseJev(event.target.checked);
-    }} /> Use TypeSafe Jev</label>
-    <p className="muted">Browser AI downloads an approximately 870 MB model on first use. Jev receives a submitted command only if enabled, configured, and local AI cannot plan it.</p>
+    <label><input type="checkbox" checked={useJev} onChange={(event) => setUseJev(event.target.checked)} /> Use TypeSafe Jev</label>
+    <p>Browser AI downloads an approximately 870 MB model on first use. Jev can receive a command after you enable it and press Run.</p>
   </details>;
 
-  const home = !active && !demoPlaying && !initialTool;
-  return <main className="workspace" data-view={home ? "home" : "tool"}>
-    <StudioHeader total={toolIds.length} onBrowse={() => showTools(palette.current)} />
-    {home && <StudioHero onDemo={() => void playDemo()} />}
-    <section ref={surface} className="morph-surface" data-kind={firstTool?.input}
-      data-state={chain ? "workflow" : active ? "tool" : "idle"} aria-label="Command and tools"
-      onPointerDownCapture={(event) => {
-        pointerOnControl.current = event.target instanceof Element &&
-          Boolean(event.target.closest("button, a, input, select, textarea"));
-      }}
-      onPointerUpCapture={() => { pointerOnControl.current = false; }}
-      onPointerCancelCapture={() => {
-        pointerOnControl.current = false;
-        if (document.activeElement !== command.current) dismissSuggestions();
-      }}
-      onClick={(event) => {
-        if (event.target instanceof Element && !event.target.closest("#command, .command-suggestions")) dismissSuggestions();
-      }}>
-      <form className="command-form" onSubmit={submit}>
-        <label htmlFor="command">Type what you want to do</label>
-        <div className="command-input">
-          <CommandMark />
-          <input id="command" ref={command} aria-label="Describe a task" autoComplete="off" maxLength={MAX_PROMPT}
-            aria-autocomplete="list" aria-controls={suggestions.length ? "command-suggestions" : undefined}
-            aria-activedescendant={selected ? "suggestion-" + selected.key : undefined}
-            aria-describedby={suggestions.length ? "command-suggestion-hint" : undefined}
-            value={prompt} placeholder="Resize images to 800px wide"
-            onBlur={(event) => {
-              // Keep a clicked control in place until the pointer click reaches it.
-              if (!pointerOnControl.current || !surface.current?.contains(event.relatedTarget)) dismissSuggestions();
-            }}
-            onChange={(event) => { changePrompt(event.target.value); setShowSuggestions(true); }} onKeyDown={commandKey} />
-          {prompt ? <>
-            <button className="clear-command" type="button" aria-label="Clear command" onClick={clear}>Clear</button>
-            <button className="command-submit" type="submit" disabled={busy || demoPlaying || !query} aria-label={useJev ? "Ask Jev" : "Open tool"}>
-              {busy ? "Planning…" : useJev ? "Ask Jev" : "Open"}
-            </button>
-          </> : <kbd className="command-key" aria-hidden="true">Ctrl K</kbd>}
-        </div>
-      </form>
-      {suggestions.length > 0 && <>
-        <span id="command-suggestion-hint" className="sr-only">Use arrow keys to browse suggestions and Enter to select.</span>
-        <ul id="command-suggestions" className="command-suggestions" role="listbox" aria-label="Command suggestions">
-          {suggestions.map((item, index) => <li id={"suggestion-" + item.key} key={item.key} role="option" aria-selected={index === highlighted}
-            onMouseDown={(event) => event.preventDefault()} onClick={() => chooseSuggestion(item)}>
-            <span>{item.label}</span><small>{toolDetails(item.tool).category}</small>
-          </li>)}
-        </ul>
+  return <main className="sentence-page" data-dragging={dragging || undefined}
+    onFocusCapture={(event) => { if (event.target === editor.current) setFocused(true); }}
+    onBlurCapture={(event) => { if (event.target === editor.current) setFocused(false); }}
+    onDragOver={(event) => {
+      if (!event.dataTransfer.types.includes("Files")) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = busy ? "none" : "copy";
+      if (!busy) setDragging(true);
+    }}
+    onDragLeave={(event) => { if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDragging(false); }}
+    onDrop={(event) => {
+      if (!event.dataTransfer.files.length) return;
+      event.preventDefault();
+      setDragging(false);
+      void attach(Array.from(event.dataTransfer.files));
+    }}>
+    <SentenceHeader total={toolIds.length} browse={() => { if (!now.running) showTools(palette.current); }} />
+    <section className="sentence-stage" aria-label="Command and tools">
+      {initialTool && !now.result && <h1 className="sr-only">{toolDetails(initialTool).title}</h1>}
+      {now.result && plan ? <Receipt sentence={completedSentence(query, plan, files)} result={now.result}
+        files={files} comparison={fileKind === "images" ? now.comparison : undefined} seconds={now.seconds}
+        jev={active?.source === "jev" || useJev} reset={reset} /> : <>
+        <SentenceEditor editor={editor} text={prompt} nodes={nodes} idle={idle} maxLength={MAX_PROMPT} disabled={busy}
+          activeDescendant={alternatives[highlight] ? "alternative-" + highlight : undefined}
+          progress={progress} history={history} snapshot={active} onEdit={(value, restored) => {
+            setCommand(value);
+            if (restored) pin(value, restored.plan, restored.source);
+          }} onKey={editorKey}
+          renderToken={(node) => node.type === "field"
+            ? <SentenceToken token={node} disabled={busy} onValue={(value) => updateField(node, value)} close={focusEditor} />
+            : node.type === "files" && fileKind ? <button ref={fileToken} className="sentence-token file-token" type="button"
+              disabled={busy} aria-expanded={files.length ? fileMenu : undefined} data-inferred={!node.source || undefined}
+              onClick={() => files.length ? setFileMenu(!fileMenu) : picker.current?.click()}
+              onKeyDown={(event) => { if (event.key === "Escape") { setFileMenu(false); focusEditor(); } }}>
+              {fileKind === "images" && files.length > 0 && <span className="thumbnail-stack" aria-hidden="true">
+                {files.slice(0, 3).map((file, index) => <FileThumbnail file={file} key={file.name + index} />)}
+              </span>}
+              {fileLabel(fileKind, files)}</button> : null} />
+        {alternatives.length > 0 && <div className="alternatives">
+          <span>Did you mean:</span>
+          <ul id="command-suggestions" role="listbox" aria-label="Command suggestions">
+            {alternatives.map(({ id, sentence }, index) => <li key={id} role="option" id={"alternative-" + index} aria-selected={highlight === index}>
+              <button className="quiet" type="button" onClick={() => chooseTool(id)}>{sentence}</button>
+            </li>)}
+          </ul>
+        </div>}
+        {prompt && <section className="sentence-controls" aria-label="Workflow">
+          {fileKind && <input ref={picker} className="sr-only" type="file" tabIndex={-1} aria-label="Select files"
+            accept={acceptsFiles[fileKind]} multiple onChange={(event) => {
+              void attach(Array.from(event.target.files ?? [])); event.target.value = "";
+            }} />}
+          {fileMenu && files.length > 0 && <div className="file-list"
+            onKeyDown={(event) => { if (event.key === "Escape") { setFileMenu(false); fileToken.current?.focus(); } }}>
+            <ul>{files.map((file, index) => <li key={file.name + index}>
+              <span>{file.name}</span>
+              {files.length > 1 && <><button type="button" className="quiet" aria-label={"Move " + file.name + " up"} disabled={index === 0}
+                onClick={() => setFileList(files.map((item, i) => i === index ? files[index - 1] : i === index - 1 ? file : item))}>↑</button>
+                <button type="button" className="quiet" aria-label={"Move " + file.name + " down"} disabled={index === files.length - 1}
+                  onClick={() => setFileList(files.map((item, i) => i === index ? files[index + 1] : i === index + 1 ? file : item))}>↓</button></>}
+              <button type="button" className="quiet" aria-label={"Remove " + file.name}
+                onClick={() => setFileList(files.filter((_, i) => i !== index))}>Remove</button>
+            </li>)}</ul>
+            <button type="button" className="quiet" onClick={() => picker.current?.click()}>Add files</button>
+          </div>}
+          {files[0] && (fileKind === "video" || fileKind === "audio") && <MediaPreview key={files[0].name + files[0].lastModified} file={files[0]} kind={fileKind} />}
+          {first?.input === "text" && <textarea className="plain-text" aria-label="Input text" disabled={busy}
+            value={draft?.kind === "text" ? draft.text : ""} maxLength={MAX_TEXT}
+            placeholder="Paste or type text here" onChange={(event) => {
+              setDraft({ kind: "text", text: event.target.value }); now.clearResult();
+            }} />}
+          {first?.input === "textPair" && <div className="text-pair">
+            {(["first", "second"] as const).map((field) => {
+              const label = field === "first" ? "First input" : "Second input";
+              const pair = draft?.kind === "textPair" ? draft : { kind: "textPair" as const, first: "", second: "" };
+              return <textarea key={field} className="plain-text" aria-label={label} placeholder={label} disabled={busy}
+                value={pair[field]} maxLength={MAX_TEXT} onChange={(event) => {
+                  setDraft(splitTextPair(event.target.value) ?? { ...pair, [field]: event.target.value }); now.clearResult();
+                }} />;
+            })}
+          </div>}
+          <div className="command-actions">
+            <button type="button" disabled={busy || proposing || /(?:\b(?:then|and)|[;,])\s*$/i.test(query)}
+              aria-label={useJev && !now.running ? "Ask Jev" : plan && plan.steps.length > 1 ? "Run workflow" : "Run tool"}
+              onClick={() => void submit()}>{now.running ? "Running…" : planning ? "Planning…" : "Run"} <kbd aria-hidden="true">↵</kbd></button>
+            <button type="button" className="quiet" aria-label="Clear command" disabled={now.running} onClick={reset}>Clear</button>
+            {active && <span className="source-label">{active.source}</span>}
+          </div>
+          {(hasSettings || canAppend) && <details className="sentence-settings">
+            <summary>Settings {canAppend && "and steps"}</summary>
+            {plan?.steps.map((step, index) => <div className="step-settings" key={step.tool + index}>
+              {plan.steps.length > 1 && <span>{toolDetails(step.tool).title}</span>}
+              {Object.entries(toolDetails(step.tool).fields).map(([name, field]) =>
+                <label key={name}>{field.label}<SentenceToken token={{ type: "field", name, field,
+                  value: step.options[name], unit: "", source: "", step: index, start: prompt.length, end: prompt.length }}
+                  disabled={busy} onValue={(value) => updateField({ type: "field", name, field, value: step.options[name],
+                    unit: "", source: "", step: index, start: prompt.length, end: prompt.length }, value)} /></label>)}
+              {plan.steps.length > 1 && active && <button className="quiet" type="button" disabled={busy}
+                aria-label={"Remove step " + (index + 1)} onClick={() => {
+                  try {
+                    const remaining = parsePlan({ steps: plan.steps.filter((_, i) => i !== index) });
+                    pin(remaining.steps.map(({ tool }) => starterSentence(tool)).join(", then "), remaining, active.source);
+                  } catch (error) { setNotice({ text: error instanceof Error ? error.message : "These steps cannot be combined.", error: true }); }
+                }}>Remove</button>}
+            </div>)}
+            {canAppend && ending && <div className="append-step">
+              <select aria-label="Choose a compatible step" disabled={busy} value={extraStep} onChange={(event) => setExtraStep(event.target.value as ToolId | "")}>
+                <option value="">Choose a step…</option>
+                {toolIds.filter((id) => accepts(toolDetails(id).input, ending)).map((id) => <option value={id} key={id}>{toolDetails(id).title}</option>)}
+              </select>
+              <button type="button" onClick={appendStep} disabled={!extraStep || busy}>Add step</button>
+            </div>}
+          </details>}
+          {plannerProgress && <p className="quiet-status" role="status">{plannerProgress.progress < 1
+            ? "Downloading browser model · " + Math.round(plannerProgress.progress * 100) + "%"
+            : "Planning on this device…"}</p>}
+          {now.running && <span className="sr-only" role="status">Running step {now.progress + 1} of {plan?.steps.length}</span>}
+          {now.error && <p role="alert">{now.error}</p>}
+          {notice && <p className="quiet-status" role={notice.error ? "alert" : "status"}>{notice.text}</p>}
+        </section>}
+        {!prompt && <SentenceExamples choose={chooseExample} jev={useJev} />}
+        {initialTool && active?.plan.steps[0].tool === initialTool && toolDetails(initialTool).examples.length > 1 &&
+          <div className="route-examples" aria-label="Tool examples">
+            {toolDetails(initialTool).examples.slice(1, 4).map(({ prompt: example, input }) =>
+              <button type="button" className="quiet" key={example} onClick={() => chooseExample(example, input)}>{example}</button>)}
+          </div>}
+        <span className="sr-only" role="status">{plan ? plan.steps.map(({ tool }) => toolDetails(tool).title).join(", ") +
+          ". " + nodes.filter(({ type }) => type === "field" || type === "files").length + " editable tokens." : ""}</span>
       </>}
-      {alternatives.length > 0 && <div className="tool-examples">
-        <p>Did you mean…</p>
-        {alternatives.map((id) => <button type="button" className="link-button" key={id} onClick={() => chooseTool(id)}>{toolDetails(id).title}</button>)}
-      </div>}
-      {plannerProgress && <div className="planner-progress" role="status">
-        <span>{plannerProgress.progress < 1 ? plannerProgress.text : "Planning on this device…"}</span>
-        {plannerProgress.progress < 1 && <progress max={1} value={plannerProgress.progress} aria-label="Local AI download" />}
-      </div>}
-      {notice && <p className={notice.error ? "notice error" : "notice"} role={notice.error ? "alert" : "status"}>{notice.text}</p>}
-      {active && <section className="morph-body" aria-label="Workflow">
-        {waitingForMatch && unmatched === query && <p className="matching-note" role="status">Keep typing to update this tool.</p>}
-        <Workbench key={active.key} initial={active.plan} source={active.source}
-          draft={draft} onDraftChange={setDraft} blocked={waitingForMatch || demoPlaying} autoRun={autoRun} onPinPlan={pinPlan} />
-      </section>}
-      {initialTool && active?.plan.steps[0].tool === initialTool && <div className="tool-examples" aria-label="Tool examples">
-        {toolDetails(initialTool).examples.map(({ prompt, input }) =>
-          <button type="button" className="link-button" key={prompt} onClick={() => {
-            openExample(prompt);
-            if (input) setDraft(input);
-          }}>{prompt}</button>)}
-      </div>}
     </section>
-    {home && <StudioExamples onExample={openExample} />}
-    {demoPlaying && <button type="button" className="link-button demo-stop" onClick={clear}>Stop demo</button>}
     <ToolPalette dialog={palette} onChoose={chooseTool} recents={recents} settings={settings} />
   </main>;
 }

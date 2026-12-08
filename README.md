@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Open [MorphKit on port 3000](http://127.0.0.1:3000/). Press **Ctrl+K** or **⌘K** to focus the command, or **/** to browse tools. Try **“Sepia, add watermark 'MorphKit', then zip it”** or choose **Try the demo** for a real portrait cutout, square crop, compression, and ZIP download.
+Open [MorphKit on port 3000](http://127.0.0.1:3000/). Press **Ctrl+K** or **⌘K** to focus the sentence, or **/** to browse tools. Try **“Resize photos to 800 px, then convert to WebP”**, drop photos anywhere on the page, and press **Enter** to run it. Edit the settings inline before running.
 
 Each tool has its own page, such as [Text diff](http://127.0.0.1:3000/t/textDiff). Commands also support [query links](http://127.0.0.1:3000/?q=Format%20JSON). Set `MORPHKIT_SITE_URL` to your production origin for the sitemap and metadata.
 
@@ -87,7 +87,7 @@ MorphKit is MIT-licensed. ShapeShift inspired the command interface, and JellyKi
 | js-yaml 5.5.0, fast-xml-parser 5.12.1, Marked 18.4.0 | MIT. [js-yaml](https://github.com/nodeca/js-yaml) · [fast-xml-parser](https://github.com/NaturalIntelligence/fast-xml-parser) · [Marked](https://github.com/markedjs/marked) |
 | Prettier 3.10.2, noble-hashes 2.0.1, gifenc 1.0.3 | MIT. [Prettier](https://github.com/prettier/prettier) · [noble-hashes](https://github.com/paulmillr/noble-hashes) · [gifenc](https://github.com/mattdesl/gifenc) |
 | Terser 5.44.1 | BSD-2-Clause. [Terser](https://github.com/terser/terser) |
-| Inter Variable 5.3.0 | SIL OFL 1.1, self-hosted through Fontsource. [Fontsource Inter](https://fontsource.org/fonts/inter) |
+| Instrument Serif and JetBrains Mono Variable | SIL OFL 1.1, self-hosted through Fontsource. [Instrument Serif](https://fontsource.org/fonts/instrument-serif) · [JetBrains Mono](https://fontsource.org/fonts/jetbrains-mono) |
 | ffmpeg.wasm | MIT JavaScript wrapper. Its single-thread core incorporates FFmpeg and codec libraries under separate licenses, including GPL components. [Wrapper and build sources](https://github.com/ffmpegwasm/ffmpeg.wasm) · [FFmpeg licensing](https://ffmpeg.org/legal.html) |
 
 The bundled demo portrait is a MorphKit asset. Additional dependency notices are distributed with the relevant packages.
