@@ -1,8 +1,21 @@
 # MorphKit
 
-368 browser tools for files, text, media, and everyday calculations. Run a single tool or describe a workflow.
+MorphKit is a browser-based toolbox with 368 tools for images, PDFs, media, text, developer tasks, and calculations. Type a sentence to build a workflow, edit its settings in place, and run it on your device. The built-in tools work without an API key.
 
-Drop in files, paste text, or start a generator. Processing stays in the browser. A model download is optional, and the built-in tools need no API key.
+## Use the sentence editor
+
+1. Type `Resize photos to 800 px, then convert to WebP`. When MorphKit recognizes the command, the file reference, width, and format become inline controls. Drag the width left or right, click it to type a value, or focus it and use the arrow keys. Open the format dropdown to change the output.
+2. Drop files anywhere on the page or use the inline file slot. A drop into an empty editor suggests a starter sentence based on the file type. Text tools show an input area when they need one.
+3. Press **Enter** or select **Run**. The sentence becomes a receipt with the elapsed time and output size. Compare images with the before-and-after slider, download the result (a ZIP for multiple outputs), or copy a text result.
+
+Use **/** to browse and search the tool catalogue. Selecting a tool inserts its starter sentence. **Ctrl+K** or **⌘K** focuses the editor. **Tab** moves between inline controls, and **Escape** exits a token edit.
+
+| Try this command | What it does |
+| --- | --- |
+| `Merge PDFs and rotate them 90 degrees` | Joins the PDFs in file order and rotates the pages. |
+| `Remove the background, crop to a square, compress to 200KB, then zip it` | Runs a four-step image workflow and returns a ZIP. |
+| `Find and replace 'draft' with 'final' in text` | Turns both quoted strings into editable controls and replaces matches in the input. |
+| `Convert this video to GIF` | Converts a video with the browser's FFmpeg runtime. |
 
 ## Run locally
 
@@ -13,11 +26,18 @@ npm ci
 npm run dev
 ```
 
-Open [MorphKit on port 3000](http://127.0.0.1:3000/). Press **Ctrl+K** or **⌘K** to focus the sentence, or **/** to browse tools. Try **“Resize photos to 800 px, then convert to WebP”**, drop photos anywhere on the page, and press **Enter** to run it. Edit the settings inline before running.
+Open the app on port 3000. [Local preview](http://127.0.0.1:3000/).
 
-Each tool has its own page, such as [Text diff](http://127.0.0.1:3000/t/textDiff). Commands also support [query links](http://127.0.0.1:3000/?q=Format%20JSON). Set `MORPHKIT_SITE_URL` to your production origin for the sitemap and metadata.
+Each tool has a dedicated URL that opens the same editor with a starter sentence. The home page also accepts a `q` query parameter. Set `MORPHKIT_SITE_URL` to your production origin for sitemap and preview metadata. [Tool page example](http://127.0.0.1:3000/t/textDiff) · [Command link example](http://127.0.0.1:3000/?q=Format%20JSON).
 
-For offline use, run `npm run build` and `npm start`, then visit the production app over localhost or HTTPS. The service worker caches the app shell and local assets. Run tools that use large runtimes while connected to the app so their assets can be cached. The development server does not register the service worker.
+### Use it offline
+
+```sh
+npm run build
+npm start
+```
+
+Open the production app once over localhost or HTTPS to let the service worker cache the interface and fonts. While connected, open tools that need large runtimes or models and let their downloads finish. After that, their cached assets are available offline. Service worker caching runs in the production build.
 
 ## Tool catalogue
 
@@ -41,16 +61,16 @@ Create up to six compatible steps. In a two-input tool, paste both values with a
 ## How it works
 
 - Each tool exports metadata and a runner from one file under `src/tools`. A generated registry lets the command interface read tool metadata and load implementations when needed.
-- The browser parser ranks aliases, keywords, and tool patterns. It uses the previous output and selected input kind to resolve nearby matches. Uncertain matches appear under **Did you mean…**.
-- The optional WebGPU planner uses BM25 to retrieve a shortlist, adds two examples per tool, and restricts its JSON to those IDs. It gets one repair attempt. Zod validates every plan and its input/output chain before execution. [WebLLM API reference](https://webllm.mlc.ai/docs/user/api_reference.html).
-- Browser AI downloads about 870 MB of model weights the first time it runs and caches them in IndexedDB. The seven Local AI tools share that model. The demo works with the bundled MODNet portrait model. [Quantized model manifest](https://huggingface.co/mlc-ai/Qwen2.5-1.5B-Instruct-q4f16_1-MLC/blob/main/tensor-cache.json).
-- If explicitly enabled, TypeSafe Jev is the hosted fallback after browser AI. Without a successful AI plan, the ranked browser parser provides the fallback. Only a submitted command can go to Jev. The tool input, files, and results stay local.
+- The editor turns matches into text, parameter tokens, file slots, and step separators. It preserves the underlying sentence as you edit and validates token changes against the tool registry.
+- The scoring parser can show a preview while browser AI starts. It ranks tool aliases and patterns using the input type and the output of the prior step. Ambiguous commands offer alternatives below the sentence.
+- On submission, the planner can use the local WebGPU model, then TypeSafe Jev when explicitly enabled, then the scoring parser. The local model gets a shortlist of permitted tools and one repair attempt. Zod validates tool options and compatibility before the runner executes a plan. [WebLLM API reference](https://webllm.mlc.ai/docs/user/api_reference.html).
+- The runner processes tool input, files, and results on the device. Browser AI downloads about 870 MB of model weights on first use and caches them in IndexedDB. The seven Local AI tools share that model. MODNet handles background removal locally. [Quantized model manifest](https://huggingface.co/mlc-ai/Qwen2.5-1.5B-Instruct-q4f16_1-MLC/blob/main/tensor-cache.json).
 
 Workflows accept up to 24 input files and 60 MiB total, or up to four media files and 48 MiB. Text is capped at one million characters. Images are capped at 8,192 pixels per side and 32 megapixels. PDFs must be unencrypted. Raster PDF compression and grayscale flatten pages, which removes selectable text, forms, links, and accessibility tags. A small PDF can grow when rasterized.
 
 ### Enable the optional Jev fallback
 
-Set `TYPESAFE_API_KEY` in `.env.local`, restart the app, and open **Browse all tools → Local mode → Use TypeSafe Jev**. The key stays on the server. Press Enter or choose **Ask Jev** to permit fallback for that command. [TypeSafe quick start](https://docs.typesafe.ai/introduction/quickstart).
+Set `TYPESAFE_API_KEY` in `.env.local`, restart the app, and open **Browse tools → Local mode → Use TypeSafe Jev**. The key stays on the server. When enabled, a submitted command can be sent to Jev if the local planner has no valid plan. Attached files, text entered in a tool's input panel, and results stay on the device. [TypeSafe quick start](https://docs.typesafe.ai/introduction/quickstart).
 
 ## Add a tool in five minutes
 
@@ -73,7 +93,7 @@ npm run test:e2e
 
 [Parser evaluation](docs/parser-eval.md) · [Bundle size](docs/bundle-size.md) · [Scope and verification limits](docs/verification-limits.md)
 
-Set `MORPHKIT_BROWSER_PATH` to use an installed Chromium executable and `MORPHKIT_TEST_PORT` to set a different port. The browser suite stubs planning responses and runs real browser processing for its image, PDF, media, and ZIP fixtures.
+Set `MORPHKIT_BROWSER_PATH` to use an installed Chromium executable and `MORPHKIT_TEST_PORT` to set a different port. The browser suite covers inline editing, keyboard and IME input, drag-and-drop, and offline reloads. It stubs AI planning responses and runs real processing for its image, PDF, media, and ZIP fixtures.
 
 ## Licensing and credits
 
@@ -90,4 +110,4 @@ MorphKit is MIT-licensed. ShapeShift inspired the command interface, and JellyKi
 | Instrument Serif and JetBrains Mono Variable | SIL OFL 1.1, self-hosted through Fontsource. [Instrument Serif](https://fontsource.org/fonts/instrument-serif) · [JetBrains Mono](https://fontsource.org/fonts/jetbrains-mono) |
 | ffmpeg.wasm | MIT JavaScript wrapper. Its single-thread core incorporates FFmpeg and codec libraries under separate licenses, including GPL components. [Wrapper and build sources](https://github.com/ffmpegwasm/ffmpeg.wasm) · [FFmpeg licensing](https://ffmpeg.org/legal.html) |
 
-The bundled demo portrait is a MorphKit asset. Additional dependency notices are distributed with the relevant packages.
+The bundled portrait used in browser tests is a MorphKit asset. Additional dependency notices are distributed with the relevant packages.
