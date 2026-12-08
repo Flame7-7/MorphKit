@@ -43,10 +43,10 @@ self.onmessage = (event: MessageEvent<PlannerRequest | { cancel: number }>) => {
       initialized = true;
       if (!requests.has(id)) return;
       generating = { id, interrupt: () => active.interruptGenerate() };
-      const plan = await planWithModel(prompt, async (messages) => {
+      const plan = await planWithModel(prompt, async (messages, schema) => {
         if (!requests.has(id)) throw new Error("Planning was cancelled.");
         const answer = await active.chat.completions.create({
-          messages, temperature: 0, max_tokens: 384, response_format: { type: "json_object" },
+          messages, temperature: 0, max_tokens: 384, response_format: { type: "json_object", schema },
         });
         return answer.choices[0]?.message.content ?? "";
       });

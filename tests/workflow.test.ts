@@ -43,7 +43,7 @@ test("planner rejects invalid, incompatible and partly unsupported requests", ()
   assert.throws(() => classifyLocal("Format JSON then merge PDFs"), /needs PDFs/);
   assert.throws(() => classifyLocal("Resize images to 9000 pixels"), /8192/);
   assert.throws(() => classifyLocal("Resize images to 1920x1080"), /one target width or height/);
-  assert.throws(() => classifyLocal("Compress PDF"), /couldn’t match/i);
+  assert.equal(classifyLocal("Compress PDF").steps[0].tool, "pdfCompress");
   assert.throws(() => classifyLocal("Extract PDF pages"), /specify the PDF pages/i);
   assert.throws(() => classifyLocal("resize and ".repeat(7) + "convert to WebP"), /six steps/);
   assert.throws(() => parsePlan({ steps: [{ tool: "unknown" }] }), /supported steps/);

@@ -6,7 +6,8 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useEffectEvent, useId, useRef, useState, type DragEvent } from "react";
-import type { ToolData } from "@/lib/runner";
+import type { ToolData, ToolResult } from "@/lib/runner";
+import { splitTextPair } from "@/tools/types";
 import { accepts, acceptsFiles, kindLabels, toolDetails, toolIds, type ToolId } from "@/lib/tools";
 import { MAX_BYTES, MAX_FILES, MAX_STEPS, MAX_TEXT, parsePlan, type Plan, type Source, type Step } from "@/lib/workflow";
 import { Comparison, FileThumbnail, MediaPreview } from "./media-preview";
@@ -14,8 +15,8 @@ import { ToolIcon } from "./icons";
 
 type WorkerReply =
   | { type: "progress"; index: number }
-  | { type: "artifact"; artifact: ToolData }
-  | { type: "result"; result: ToolData }
+  | { type: "artifact"; artifact: ToolResult }
+  | { type: "result"; result: ToolResult }
   | { type: "error"; message: string };
 
 function fileSize(bytes: number) {
@@ -63,7 +64,7 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, auto
   const [dragging, setDragging] = useState(false);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [result, setResult] = useState<ToolData>();
+  const [result, setResult] = useState<ToolResult>();
   const [comparison, setComparison] = useState<File>();
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
@@ -89,8 +90,11 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, auto
   const ending = toolDetails(steps[steps.length - 1].tool).output;
   const compatible = toolIds.filter((id) => accepts(toolDetails(id).input, ending));
   const textInput = input === "text";
+  const paired = input === "textPair";
+  const pair = draft?.kind === "textPair" ? draft : { kind: "textPair" as const, first: "", second: "" };
+  const needsFiles = input !== "text" && input !== "textPair" && input !== "none";
   const text = draft?.kind === "text" ? draft.text : "";
-  const files = draft?.kind === input && draft.kind !== "text" ? draft.files : [];
+  const files = draft?.kind === input && "files" in draft ? draft.files : [];
   const singleTool = steps.length === 1 ? toolDetails(steps[0].tool) : undefined;
   const showSettings = !singleTool || Object.keys(singleTool.fields).length > 0;
   const saved = result && result.kind !== "text" ? savedPercent(files, result.files) : 0;
@@ -121,7 +125,7 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, auto
   }
 
   function setFiles(next: File[]) {
-    if (input !== "text") onDraftChange({ kind: input, files: next });
+    if (input !== "text" && input !== "textPair" && input !== "none") onDraftChange({ kind: input, files: next });
   }
 
   function addFiles(added: File[]) {
@@ -149,7 +153,7 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, auto
     clearResult();
   }
 
-  function finish(value?: ToolData, reason?: string) {
+  function finish(value?: ToolResult, reason?: string) {
     worker.current?.terminate();
     worker.current = null;
     runningRef.current = false;
@@ -166,13 +170,13 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, auto
     try {
       plan = parsePlan({ steps });
       if (textInput && !text.length) throw new Error("Enter text before running this workflow.");
-      if (!textInput && !files.length) throw new Error("Choose at least one file before running this workflow.");
+      if (needsFiles && !files.length) throw new Error("Choose at least one file before running this workflow.");
     } catch (validation) {
       setError(validation instanceof Error ? validation.message : "Check the workflow settings.");
       return;
     }
 
-    const data: ToolData = textInput ? { kind: "text", text } : { kind: input, files };
+    const data: ToolData = input === "text" ? { kind: input, text } : input === "textPair" ? pair : input === "none" ? { kind: input } : { kind: input, files };
     onPinPlan();
     runningRef.current = true;
     setRunning(true);
@@ -186,8 +190,7 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, auto
         finish(undefined, failure instanceof Error ? failure.message : "The workflow could not finish.");
       }
     };
-    const onPage = plan.steps.some(({ tool }) => tool === "imageBlurFaces" || tool === "imageOcr" || tool === "pdfText" ||
-      toolDetails(tool).input === "video");
+    const onPage = plan.steps.some(({ tool }) => toolDetails(tool).execution === "page");
     if (onPage || typeof Worker === "undefined" || typeof OffscreenCanvas === "undefined" || typeof createImageBitmap === "undefined") {
       await runInPage();
       return;
@@ -352,9 +355,10 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, auto
           {!singleTool && extend}
         </div>}
         <div className="input-panel">
-          <div className="panel-heading"><h3>{textInput ? "Input text" : "Input " + kindLabels[input]}</h3>
-            <span>{textInput ? text.length.toLocaleString() + " chars" : files.length + (files.length === 1 ? " file" : " files")}</span>
-          </div>
+          {input !== "none" && <div className="panel-heading"><h3>{paired ? "Inputs" : textInput ? "Input text" : "Input " + kindLabels[input]}</h3>
+            <span>{textInput ? text.length.toLocaleString() + " chars" : paired ? "Paste a --- line to split the inputs" :
+              files.length + (files.length === 1 ? " file" : " files")}</span>
+          </div>}
           <fieldset disabled={running || blocked} className="bench-fieldset">
             <legend className="sr-only">Workflow input</legend>
             {textInput ? <>
@@ -362,7 +366,14 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, auto
               <textarea id={inputId} className="input-text" value={text} maxLength={MAX_TEXT}
                 placeholder={steps[0].tool.startsWith("json") ? "Paste JSON here…" : "Paste or type text here…"} spellCheck={false}
                 onChange={(event) => { onDraftChange({ kind: "text", text: event.target.value }); clearResult(); }} />
-            </> : <>
+            </> : paired ? <div className="pair-fields">
+              {(["first", "second"] as const).map((field) => <label key={field}>{field === "first" ? "First input" : "Second input"}
+                <textarea className="input-text" value={pair[field]} maxLength={MAX_TEXT} onChange={(event) => {
+                  onDraftChange(splitTextPair(event.target.value) ?? { ...pair, [field]: event.target.value });
+                  clearResult();
+                }} />
+              </label>)}
+            </div> : needsFiles ? <>
               <input ref={picker} className="sr-only" tabIndex={-1} type="file" aria-label="Select files" multiple
                 accept={acceptsFiles[input]}
                 onChange={(event) => {
@@ -404,7 +415,7 @@ export function Workbench({ initial, source, draft, onDraftChange, blocked, auto
               </ul>}
               {(input === "video" || input === "audio") && files[0] && <MediaPreview key={files[0].name + files[0].lastModified}
                 file={files[0]} kind={input} />}
-            </>}
+            </> : null}
           </fieldset>
           <button className="run-button" type="button" data-running={running} disabled={running || blocked} onClick={() => void run()}>
             <Play size={16} aria-hidden="true" />{running ? "Running step " + (progress + 1) + " of " + steps.length + "…" :

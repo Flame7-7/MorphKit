@@ -1,5 +1,6 @@
-import { MorphKit } from "@/components/morphkit";
+import { LaunchMorphKit } from "@/components/launch-morphkit";
+import { toolIds } from "@/lib/tools";
 
 export default function Page() {
-  return <MorphKit />;
+  return <LaunchMorphKit total={toolIds.length} />;
 }

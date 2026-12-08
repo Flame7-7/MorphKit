@@ -2,8 +2,8 @@
 
 import { AnimatePresence, motion, MotionConfig, useReducedMotion } from "motion/react";
 import { ArrowDown, ChevronDown, Command, CornerDownLeft, Grid2X2, LockKeyhole, Play, Sparkles, X } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { classifyLocal } from "@/lib/intent";
+import { useEffect, useEffectEvent, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { classifyLocal, rankClause } from "@/lib/intent";
 import { demoCommand, typeDemo } from "@/lib/demo";
 import type { PlannerProgress } from "@/lib/local-planner";
 import { planLocally, resetLocalPlanner } from "@/lib/planner-client";
@@ -23,9 +23,15 @@ function makeMatch(command: string, plan: Plan, source: Source): Match {
   return { command, plan, source, key: JSON.stringify(plan) };
 }
 
-export function MorphKit() {
-  const [prompt, setPrompt] = useState("");
-  const [active, setActive] = useState<Match>();
+export function MorphKit({ initialTool, initialCommand = "", activate }: {
+  initialTool?: ToolId;
+  initialCommand?: string;
+  activate?: "focus" | "tools" | "demo";
+}) {
+  const initialTitle = initialCommand || (initialTool ? toolDetails(initialTool).title : "");
+  const [prompt, setPrompt] = useState(initialTitle);
+  const [active, setActive] = useState<Match | undefined>(() => initialTool && !initialCommand ?
+    makeMatch(initialTitle, parsePlan({ steps: [{ tool: initialTool }] }), "manual") : undefined);
   const [draft, setDraft] = useState<ToolData>();
   const [useAI, setUseAI] = useState(true);
   const [plannerProgress, setPlannerProgress] = useState<PlannerProgress>();
@@ -48,7 +54,7 @@ export function MorphKit() {
   const pointerOnControl = useRef(false);
   const pending = useRef<AbortController | null>(null);
   const localRequest = useRef<{ query: string; task: Promise<Plan>; abort: AbortController } | null>(null);
-  const direct = useRef("");
+  const direct = useRef(initialTool && !initialCommand ? initialTitle : "");
   const demo = useRef<AbortController | null>(null);
   const query = prompt.trim();
   const waitingForMatch = Boolean(active && active.command !== query);
@@ -89,7 +95,7 @@ export function MorphKit() {
     if (!query || direct.current === query) return;
     const timeout = window.setTimeout(() => {
       try {
-        const next = makeMatch(query, classifyLocal(query), "regex");
+        const next = makeMatch(query, classifyLocal(query, draft?.kind), "regex");
         setActive((previous) => previous?.command === query ? previous : next);
       } catch {
         setUnmatched(query);
@@ -111,7 +117,7 @@ export function MorphKit() {
       window.clearTimeout(local);
       abort.abort();
     };
-  }, [query, useAI, demoPlaying]);
+  }, [query, useAI, demoPlaying, draft?.kind]);
 
   useEffect(() => {
     if (focusCount > 0) surface.current?.querySelector<HTMLElement>("[data-tool-heading]")?.focus();
@@ -195,6 +201,13 @@ export function MorphKit() {
     }
   }
 
+  const start = useEffectEvent((action: typeof activate) => {
+    if (action === "tools") palette.current?.showModal();
+    if (action === "focus") command.current?.focus();
+    if (action === "demo") void playDemo();
+  });
+  useEffect(() => { start(activate); }, [activate]);
+
   function clear() {
     changePrompt("");
     command.current?.focus();
@@ -202,7 +215,8 @@ export function MorphKit() {
 
   function openExample(value: string) {
     changePrompt(value);
-    setActive(makeMatch(value, classifyLocal(value), "regex"));
+    try { setActive(makeMatch(value, classifyLocal(value, draft?.kind), "regex")); }
+    catch (error) { setNotice({ text: error instanceof Error ? error.message : "Couldn’t match a tool.", error: true }); }
     command.current?.focus();
   }
 
@@ -435,6 +449,12 @@ export function MorphKit() {
                 </section>
               </motion.div>}
             </AnimatePresence>
+            {initialTool && active?.source === "manual" && active.plan.steps[0].tool === initialTool &&
+              <div className="tool-examples">{toolDetails(initialTool).examples.map(({ prompt }) =>
+                <button type="button" key={prompt} onClick={() => openExample(prompt)}>{prompt}</button>)}</div>}
+            {unmatched === query && query && rankClause(query, query, draft?.kind).length > 0 && <div className="tool-examples">
+              <p>Did you mean…</p>{rankClause(query, query, draft?.kind).map(({ id }) =>
+                <button type="button" key={id} onClick={() => chooseTool(id)}>{toolDetails(id).title}</button>)}</div>}
             {notice && <motion.div layout="position" className="surface-notice">
               <p className={notice.error ? "notice error" : "notice"} role={notice.error ? "alert" : "status"}>{notice.text}</p>
             </motion.div>}

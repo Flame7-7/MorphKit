@@ -14,10 +14,11 @@ const icons: Record<string, LucideIcon> = {
 
 export const categoryIcons: Record<Category | "All tools", LucideIcon> = {
   "All tools": LayoutGrid, Images: Image, PDF: FileText, Text: Type, Developer: CodeXml, Files: FolderClosed, Media: Video,
+  "Ciphers & Encodings": Binary, "Numbers & Calculators": ListOrdered, Color: Palette, Generators: QrCode, "Local AI": ScanText,
 };
 
-export function ToolIcon({ name, size = 20 }: { name: string; size?: number }) {
-  const Icon = icons[name] ?? LayoutGrid;
+export function ToolIcon({ name, size = 20 }: { name?: string; size?: number }) {
+  const Icon = (name && icons[name]) || LayoutGrid;
   return <Icon aria-hidden="true" size={size} strokeWidth={1.75} />;
 }
 

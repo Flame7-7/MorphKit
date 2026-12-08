@@ -7,14 +7,17 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "predev": "node scripts/prepare-runtime.mjs",
+    "predev": "node scripts/build-registry.mjs && node scripts/prepare-runtime.mjs",
     "dev": "next dev --webpack --hostname 127.0.0.1",
-    "prebuild": "node scripts/prepare-runtime.mjs",
+    "prebuild": "node scripts/build-registry.mjs && node scripts/prepare-runtime.mjs",
     "build": "next build --webpack && node scripts/offline-manifest.mjs",
     "start": "next start --hostname 127.0.0.1",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "build:registry": "node scripts/build-registry.mjs",
+    "eval:parser": "tsx scripts/eval-parser.ts",
+    "check:bundle": "node scripts/check-bundle.mjs"
   },
   "dependencies": {
     "@ffmpeg/core": "0.12.10",
