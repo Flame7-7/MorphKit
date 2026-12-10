@@ -68,7 +68,7 @@ export function MorphKit({ initialTool, initialCommand = "", initialFiles, activ
   const fileKind = first && isFileKind(first.input) ? first.input : undefined;
   const files = draft && "files" in draft && fileKind && accepts(fileKind, draft.kind) ? draft.files : [];
   const now = useWorkflow();
-  const idle = useIdleSentence(!prompt && !focused);
+  const { idle, preview } = useIdleSentence(!prompt && !focused);
   const nodes = useMemo(() => sentenceNodes(prompt, plan), [prompt, plan]);
   const inputKind = draft?.kind;
   const busy = now.running || planning;
@@ -502,7 +502,7 @@ export function MorphKit({ initialTool, initialCommand = "", initialFiles, activ
           {now.error && <p role="alert">{now.error}</p>}
           {notice && <p className="quiet-status" role={notice.error ? "alert" : "status"}>{notice.text}</p>}
         </section>}
-        {!prompt && <SentenceExamples choose={chooseExample} jev={useJev} />}
+        {!prompt && <SentenceExamples preview={preview} choose={(example) => { preview(undefined); chooseExample(example); }} jev={useJev} />}
         {initialTool && active?.plan.steps[0].tool === initialTool && toolDetails(initialTool).examples.length > 1 &&
           <div className="route-examples" aria-label="Tool examples">
             {toolDetails(initialTool).examples.slice(1, 4).map(({ prompt: example, input }) =>

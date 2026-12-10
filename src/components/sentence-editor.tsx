@@ -3,6 +3,7 @@
 import { useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import type { Plan, Source } from "@/lib/workflow";
 import type { SentenceNode } from "./sentence-model";
+import { IdleSentence } from "./sentence-chrome";
 
 type Selection = [anchor: number, focus: number];
 export type SentenceSnapshot = { plan: Plan; source: Source };
@@ -248,7 +249,7 @@ export function SentenceEditor({ editor, text, nodes, idle, maxLength, disabled,
   });
 
   return <div className="editor-frame">
-    {!text && !engaged && idle && <span className="idle-sentence" aria-hidden="true">{idle}<span className="idle-caret" /></span>}
+    {!text && !engaged && idle && <IdleSentence value={idle} />}
     <div className="sentence-editor" ref={editor} role="textbox" aria-label="Describe a task"
       aria-multiline="false" aria-placeholder="Describe a task" aria-readonly={disabled || undefined}
       aria-controls={activeDescendant ? "command-suggestions" : undefined} aria-activedescendant={activeDescendant}

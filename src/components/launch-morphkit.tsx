@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ToolId } from "@/lib/tools";
 import type { MorphKit as Workspace } from "./morphkit";
-import { SentenceExamples, SentenceHeader, useIdleSentence } from "./sentence-chrome";
+import { IdleSentence, SentenceExamples, SentenceHeader, useIdleSentence } from "./sentence-chrome";
 
 type Action = "focus" | "tools";
 
@@ -14,7 +14,7 @@ export function LaunchMorphKit({ total, tool }: { total: number; tool?: { id: To
   const [files, setFiles] = useState<File[]>();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(Boolean(tool));
-  const idle = useIdleSentence(!action && !tool);
+  const { idle, preview } = useIdleSentence(!action && !tool);
   const pending = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -67,14 +67,14 @@ export function LaunchMorphKit({ total, tool }: { total: number; tool?: { id: To
     <section className="sentence-stage" aria-label="Command and tools">
       {tool && <h1 className="sr-only">{tool.title}</h1>}
       <div className="editor-frame">
-        {!action && !tool && <span className="idle-sentence" aria-hidden="true">{idle}<span className="idle-caret" /></span>}
+        {!action && !tool && <IdleSentence value={idle} />}
         <div ref={pending} className="sentence-editor" role="textbox" aria-label="Describe a task" aria-multiline="false"
           contentEditable suppressContentEditableWarning spellCheck={false} enterKeyHint="go"
           onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) event.preventDefault(); }}
           onFocus={() => start("focus")}
           onInput={(event) => start("focus", (event.currentTarget.textContent ?? "").slice(0, 500))}>{tool?.sentence}</div>
       </div>
-      <SentenceExamples choose={(example) => start("focus", example)} />
+      <SentenceExamples preview={preview} choose={(example) => start("focus", example)} />
       {error && <p role="alert">{error}</p>}
     </section>
   </main>;

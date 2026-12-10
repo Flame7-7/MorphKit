@@ -4,6 +4,8 @@ MorphKit is a browser-based toolbox with 368 tools for images, PDFs, media, text
 
 ## Use the sentence editor
 
+Hover over an example or focus it with Tab to preview the full sentence. Click the example or press Enter while it has focus to start editing it.
+
 1. Type `Resize photos to 800 px, then convert to WebP`. When MorphKit recognizes the command, the file reference, width, and format become inline controls. Drag the width left or right, click it to type a value, or focus it and use the arrow keys. Open the format dropdown to change the output.
 2. Drop files anywhere on the page or use the inline file slot. A drop into an empty editor suggests a starter sentence based on the file type. Text tools show an input area when they need one.
 3. Press **Enter** or select **Run**. The sentence becomes a receipt with the elapsed time and output size. Compare images with the before-and-after slider, download the result (a ZIP for multiple outputs), or copy a text result.

@@ -32,6 +32,24 @@ test.beforeEach(async ({ page }, info) => {
   }, info.title.includes("local LLM stub"));
 });
 
+test("examples preview on hover and keyboard focus before committing to a workflow", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const examples = page.getByRole("navigation", { name: "Example commands" });
+  const editor = page.getByRole("textbox", { name: "Describe a task" });
+  await examples.getByRole("button", { name: "Format JSON" }).hover();
+  await expect(page.locator(".idle-sentence")).toHaveText("Format JSON with 2 spaces");
+  await expect(editor).toBeEmpty();
+  await page.mouse.move(0, 0);
+  await expect(page.locator(".idle-sentence")).toHaveText("Resize photos to 800 px wide");
+  const emails = examples.getByRole("button", { name: "Extract emails" });
+  await emails.focus();
+  await expect(page.locator(".idle-sentence")).toHaveText("Extract emails from text");
+  await emails.press("Enter");
+  await expect(editor).toContainText("Extract emails");
+  await expect(page.getByLabel("Input text")).toBeVisible();
+});
+
 test("the local LLM stub handles language beyond the regex and marks its source", async ({ page }) => {
   await page.goto("/");
   const command = page.getByRole("textbox", { name: "Describe a task" });
