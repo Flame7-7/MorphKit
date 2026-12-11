@@ -1,14 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { ToolId } from "@/lib/tools";
+import type { FileKind, ToolId } from "@/lib/tools";
 import type { MorphKit as Workspace } from "./morphkit";
 import { commandPlaceholder, IdleSentence, MorphCard, useIdleSentence } from "./sentence-chrome";
 import { MostUsed, useMostUsed, WorkspaceFooter, WorkspaceNavigation } from "./workspace-navigation";
 
 type Action = "focus" | "tools";
 
-export function LaunchMorphKit({ tool }: { tool?: { id: ToolId; title: string; sentence: string } }) {
+type StarterTool = { id: ToolId; title: string; sentence: string; file?: { kind: FileKind; accept?: string } };
+
+export function LaunchMorphKit({ tool }: { tool?: StarterTool }) {
   const [component, setComponent] = useState<typeof Workspace>();
   const [command, setCommand] = useState("");
   const [action, setAction] = useState<Action>();
@@ -16,9 +18,10 @@ export function LaunchMorphKit({ tool }: { tool?: { id: ToolId; title: string; s
   const [shortcut, setShortcut] = useState<ToolId>();
   const { shortcuts } = useMostUsed();
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(Boolean(tool));
+  const [loading, setLoading] = useState(Boolean(tool && !tool.file));
   const idle = useIdleSentence(!action && !tool);
   const pending = useRef<HTMLDivElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
@@ -40,11 +43,12 @@ export function LaunchMorphKit({ tool }: { tool?: { id: ToolId; title: string; s
       setCommand(query.slice(0, 500));
       setLoading(true);
     }
-    if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
-      void navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => undefined);
-    }
+    const offline = process.env.NODE_ENV === "production" && "serviceWorker" in navigator ?
+      window.setTimeout(() => {
+        void navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => undefined);
+      }, 1000) : undefined;
     window.addEventListener("keydown", shortcut);
-    return () => window.removeEventListener("keydown", shortcut);
+    return () => { clearTimeout(offline); window.removeEventListener("keydown", shortcut); };
   }, [tool]);
 
   useEffect(() => {
@@ -67,13 +71,19 @@ export function LaunchMorphKit({ tool }: { tool?: { id: ToolId; title: string; s
     setAction(next); setCommand(value); setError(""); setLoading(true);
   }
 
+  function attach(added: File[]) {
+    if (!added.length) return;
+    setFiles(added);
+    start("focus");
+  }
+
+  const kind = tool?.file?.kind;
   return <main className="sentence-page"
     onDragOver={(event) => { if (event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
     onDrop={(event) => {
       if (!event.dataTransfer.files.length) return;
       event.preventDefault();
-      setFiles(Array.from(event.dataTransfer.files));
-      start("focus");
+      attach(Array.from(event.dataTransfer.files));
     }}>
     <WorkspaceNavigation onBrowse={() => { setShortcut(undefined); start("tools"); }} expanded={action === "tools"} />
     <div className="workbench" tabIndex={-1}>
@@ -87,6 +97,16 @@ export function LaunchMorphKit({ tool }: { tool?: { id: ToolId; title: string; s
           onFocus={() => start("focus")}
           onInput={(event) => start("focus", (event.currentTarget.textContent ?? "").slice(0, 500))}>{tool?.sentence}</div>
       </div></div>
+        {kind && action !== "tools" && <section className="sentence-controls" aria-label="Workflow">
+          <input ref={picker} className="sr-only" type="file" tabIndex={-1} aria-label="Select files"
+            accept={tool.file?.accept} multiple onChange={(event) => {
+              attach(Array.from(event.target.files ?? [])); event.target.value = "";
+            }} />
+          <button className="file-well" type="button" onClick={() => picker.current?.click()}>
+            <span><strong>Drop {kind === "pdfs" ? "PDFs" : kind === "audio" || kind === "video" ? kind + " files" : kind} here</strong>
+              <small>or choose from your device</small></span>
+          </button>
+        </section>}
         {error && <p className="bar-message" role="alert">{error}</p>}
       </MorphCard>
       {!tool && !action && <MostUsed shortcuts={shortcuts} onChoose={(id) => {

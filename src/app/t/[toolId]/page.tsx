@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { LaunchMorphKit } from "@/components/launch-morphkit";
-import { toolDetails, toolIds, type ToolId } from "@/lib/tools";
+import { acceptsFiles, toolDetails, toolIds, type FileKind, type ToolId } from "@/lib/tools";
 
 type Props = { params: Promise<{ toolId: string }> };
 
@@ -26,6 +26,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ToolPage({ params }: Props) {
   const tool = await getTool(params);
+  const kind = tool.input;
+  const file: { kind: FileKind; accept?: string } | undefined =
+    kind === "images" || kind === "pdfs" || kind === "video" || kind === "audio" || kind === "files" ?
+    { kind, accept: acceptsFiles[kind] } : undefined;
   return <LaunchMorphKit tool={{ id: tool.id, title: tool.title,
-    sentence: tool.examples[0]?.prompt ?? tool.title }} />;
+    sentence: tool.examples[0]?.prompt ?? tool.title, file }} />;
 }
