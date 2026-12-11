@@ -1,6 +1,14 @@
 # MorphKit
 
-MorphKit is a browser-based toolbox with 368 tools for images, PDFs, media, text, developer tasks, and calculations. Type a sentence to build a workflow, edit its settings in place, and run it on your device. The built-in tools work without an API key.
+AI file toolbox that runs entirely in your browser. No uploads, no API keys.
+
+Type a sentence to build a workflow across 370 tools for images, PDFs, media, text, developer tasks, and calculations.
+
+[Watch the demo](docs/demo.mp4) to see a photo cut out, cropped, compressed, and zipped in one command.
+
+![MorphKit desktop workspace showing the before and after of a photo workflow](docs/morphkit-desktop.png)
+
+[Mobile screenshot](docs/morphkit-mobile.png)
 
 ## Use the morphing command card
 
@@ -14,7 +22,7 @@ Type a tool name or a task into the command bar. When a list of matches appears,
 
 Select **All tools** or press **/** from the empty command bar to search the catalogue or open privacy and planner settings. **Most used** ranks tools by completed runs in this browser and shows starter tools when there is no history. **Ctrl+K** or **⌘K** focuses the editor. **Tab** moves between controls and **Escape** clears the command.
 
-The support button links to Cornellia’s Buy Me a Coffee profile. Set `NEXT_PUBLIC_MORPHKIT_COFFEE_URL` before building to use another profile.
+The footer link opens Cornellia’s Buy Me a Coffee profile. Set `NEXT_PUBLIC_MORPHKIT_COFFEE_URL` before building to use another profile.
 
 | Try this command | What it does |
 | --- | --- |
@@ -50,7 +58,7 @@ Open the production app once over localhost or HTTPS to let the service worker c
 | Category | Tools | Examples |
 | --- | ---: | --- |
 | Images | 63 | Background removal, ICO, filters, sprites, animated GIF, and QR reading |
-| PDF | 27 | Page numbers, raster compression, N-up, OCR, and metadata |
+| PDF | 28 | Page numbers, raster compression, N-up, OCR, and searchable text redaction (beta) |
 | Text | 55 | Case conversion, word frequency, cleanup, and line diff |
 | Developer | 59 | YAML and XML conversion, checksums, regex, and code formatting |
 | Files | 12 | ZIP, file hashes, renaming, and deduplication |
@@ -58,9 +66,9 @@ Open the production app once over localhost or HTTPS to let the service worker c
 | Ciphers & Encodings | 19 | Morse, UTF-8 encodings, Caesar, and Vigenère |
 | Numbers & Calculators | 63 | Units, percentages, statistics, dates, and arithmetic |
 | Color | 15 | Channel conversion, contrast, and palettes |
-| Generators | 21 | UUIDs, QR codes, sample data, and calendar files |
+| Generators | 22 | UUIDs, Code 128 and EAN-13 barcodes, sample data, and calendar files |
 | Local AI | 7 | Summaries, grammar, tone, sentiment, keywords, outlines, and translation |
-| **Total** | **368** | |
+| **Total** | **370** | |
 
 Create up to six compatible steps. In a two-input tool, paste both values with a line containing only `---` between them, or fill the two fields separately. Favorites and recents are stored on the current device when browser storage is available.
 
@@ -68,9 +76,11 @@ Create up to six compatible steps. In a two-input tool, paste both values with a
 
 - Each tool exports metadata and a runner from one file under `src/tools`. A generated registry lets the command interface read tool metadata and load implementations when needed.
 - The editor turns matches into text, parameter tokens, file slots, and step separators. It preserves the underlying sentence as you edit and validates token changes against the tool registry.
-- The scoring parser ranks tool aliases and patterns using the input type and the output of the prior step. The command bar can suggest matches while you type and opens a tool when the command resolves.
+- The scoring parser ranks tool aliases and patterns using the input type and the output of the prior step. It runs without a model download and offers three choices when it cannot match a submitted command. See [held-out scores](docs/parser-eval.md).
 - On submission, the planner can use the local WebGPU model, then TypeSafe Jev when explicitly enabled, then the scoring parser. The local model gets a shortlist of permitted tools and one repair attempt. Zod validates tool options and compatibility before the runner executes a plan. [WebLLM API reference](https://webllm.mlc.ai/docs/user/api_reference.html).
-- The runner processes tool input, files, and results on the device. Browser AI downloads about 870 MB of model weights on first use and caches them in IndexedDB. The seven Local AI tools share that model. MODNet handles background removal locally. [Quantized model manifest](https://huggingface.co/mlc-ai/Qwen2.5-1.5B-Instruct-q4f16_1-MLC/blob/main/tensor-cache.json).
+- The runner processes tool input, files, and results on the device. Choose **Download** in the command bar to get the optional 870 MB browser AI model, or **Not now** to keep using the scorer. The model is cached in IndexedDB and shared by seven Local AI tools. MODNet handles background removal locally. [Quantized model manifest](https://huggingface.co/mlc-ai/Qwen2.5-1.5B-Instruct-q4f16_1-MLC/blob/main/tensor-cache.json).
+
+JPEG-to-PDF embeds the original compressed image and applies EXIF orientation on the page. AVIF export appears when the browser canvas can encode it. The 2× upscaler uses resampling. PDF text redaction covers matching text runs and rasterizes affected pages, removing selectable text on those pages. The beta works with searchable text and handles basic PDFs. Inspect the saved file before sharing it.
 
 Workflows accept up to 24 input files and 60 MiB total, or up to four media files and 48 MiB. Text is capped at one million characters. Images are capped at 8,192 pixels per side and 32 megapixels. PDFs must be unencrypted. Raster PDF compression and grayscale flatten pages, which removes selectable text, forms, links, and accessibility tags. A small PDF can grow when rasterized.
 
@@ -92,14 +102,17 @@ npm run typecheck
 npm test
 npm run build
 npm run eval:parser
+npm run eval:parser:heldout
 npm run check:bundle
 npx playwright install chromium
 npm run test:e2e
 ```
 
-[Parser evaluation](docs/parser-eval.md) · [Bundle size](docs/bundle-size.md) · [Scope and verification limits](docs/verification-limits.md)
+[Parser evaluation](docs/parser-eval.md) · [Bundle size](docs/bundle-size.md) · [Scope and verification limits](docs/verification-limits.md) · [Launch report](REPORT.md)
 
 Set `MORPHKIT_BROWSER_PATH` to use an installed Chromium executable and `MORPHKIT_TEST_PORT` to set a different port. The browser suite covers inline editing, keyboard and IME input, drag-and-drop, and offline reloads. It stubs AI planning responses and runs real processing for its image, PDF, media, and ZIP fixtures.
+
+To record the demo, keep the production app running and run `node scripts/record-demo.mjs`. Set `MORPHKIT_DEMO_URL` if the app uses a port other than 3000 and `FFMPEG_PATH` if FFmpeg with libx264 is outside your PATH. The script creates the MP4 and both screenshots under `docs/`.
 
 ## Licensing and credits
 
@@ -112,6 +125,7 @@ MorphKit is MIT-licensed. ShapeShift inspired the command interface, and JellyKi
 | PDF.js, Tesseract.js, MediaPipe, jsQR 1.4.0 | Apache-2.0. [PDF.js](https://github.com/mozilla/pdf.js) · [jsQR](https://github.com/cozmo/jsQR) |
 | js-yaml 5.5.0, fast-xml-parser 5.12.1, Marked 18.4.0 | MIT. [js-yaml](https://github.com/nodeca/js-yaml) · [fast-xml-parser](https://github.com/NaturalIntelligence/fast-xml-parser) · [Marked](https://github.com/markedjs/marked) |
 | Prettier 3.10.2, noble-hashes 2.0.1, gifenc 1.0.3 | MIT. [Prettier](https://github.com/prettier/prettier) · [noble-hashes](https://github.com/paulmillr/noble-hashes) · [gifenc](https://github.com/mattdesl/gifenc) |
+| JsBarcode 3.12.3 | MIT. [JsBarcode](https://github.com/lindell/JsBarcode) |
 | Terser 5.44.1 | BSD-2-Clause. [Terser](https://github.com/terser/terser) |
 | Inter and JetBrains Mono Variable | SIL OFL 1.1, self-hosted through Fontsource. [Inter](https://fontsource.org/fonts/inter) · [JetBrains Mono](https://fontsource.org/fonts/jetbrains-mono) |
 | ffmpeg.wasm | MIT JavaScript wrapper. Its single-thread core incorporates FFmpeg and codec libraries under separate licenses, including GPL components. [Wrapper and build sources](https://github.com/ffmpegwasm/ffmpeg.wasm) · [FFmpeg licensing](https://ffmpeg.org/legal.html) |
