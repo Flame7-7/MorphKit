@@ -341,6 +341,15 @@ test("AVIF is offered only when the actual browser canvas can export it", async 
   } else await expect(avif).toHaveCount(0);
 });
 
+test("legacy JPEG and WebP workspaces redirect to the shared image converter", async ({ page }) => {
+  for (const [id, format] of [["imageJpeg", "JPEG"], ["imageWebp", "WebP"]]) {
+    await page.goto("/t/" + id);
+    await expect(page).toHaveURL(/\/t\/imageConvert\?q=/);
+    await expect(page.getByRole("group", { name: "Format", exact: true }).getByRole("button", { name: format, exact: true }))
+      .toHaveAttribute("aria-pressed", "true");
+  }
+});
+
 test("PDF redaction rasterizes the matched page and keeps unaffected text selectable", async ({ page }) => {
   const pdf = await PDFDocument.create();
   pdf.addPage([260, 150]).drawText("secret phrase", { x: 26, y: 88, size: 20 });
@@ -587,6 +596,7 @@ test("the sample portrait command creates a ZIP and ends on the comparison", asy
   await command.press("Enter");
   await expectWorkflowResult(page, page.getByRole("link", { name: /morphkit.zip/ }), 25_000);
   await expect(page.getByText(/^Done · /)).toHaveCount(4);
+  await expect(page.locator(".compare-after")).toHaveCSS("background-image", /conic-gradient/);
   const compare = page.getByRole("slider", { name: "Compare before and after" });
   await expect(compare).toBeVisible();
   await compare.fill("34");

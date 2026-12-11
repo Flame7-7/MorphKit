@@ -2,7 +2,7 @@
 
 AI file toolbox that runs entirely in your browser. No uploads, no API keys.
 
-Type a sentence to build a workflow across 370 tools for images, PDFs, media, text, developer tasks, and calculations.
+Type a sentence to build a workflow across 368 tools for images, PDFs, media, text, developer tasks, and calculations.
 
 [Watch the demo](docs/demo.mp4) to see a photo cut out, cropped, compressed, and zipped in one command.
 
@@ -57,7 +57,7 @@ Open the production app once over localhost or HTTPS to let the service worker c
 
 | Category | Tools | Examples |
 | --- | ---: | --- |
-| Images | 63 | Background removal, ICO, filters, sprites, animated GIF, and QR reading |
+| Images | 61 | Background removal, ICO, filters, sprites, animated GIF, and QR reading |
 | PDF | 28 | Page numbers, raster compression, N-up, OCR, and searchable text redaction (beta) |
 | Text | 55 | Case conversion, word frequency, cleanup, and line diff |
 | Developer | 59 | YAML and XML conversion, checksums, regex, and code formatting |
@@ -68,7 +68,7 @@ Open the production app once over localhost or HTTPS to let the service worker c
 | Color | 15 | Channel conversion, contrast, and palettes |
 | Generators | 22 | UUIDs, Code 128 and EAN-13 barcodes, sample data, and calendar files |
 | Local AI | 7 | Summaries, grammar, tone, sentiment, keywords, outlines, and translation |
-| **Total** | **370** | |
+| **Total** | **368** | |
 
 Create up to six compatible steps. In a two-input tool, paste both values with a line containing only `---` between them, or fill the two fields separately. Favorites and recents are stored on the current device when browser storage is available.
 
@@ -83,7 +83,7 @@ flowchart LR
         Split --> Lexical["Lexical scorer and tool patterns"]
         Split --> Semantic["MiniLM search worker"]
         Index["Quantized tool index"] --> Semantic
-        Lexical --> Rank["Fuse rankings and check confidence"]
+        Lexical --> Rank["Apply hard cues and check confidence"]
         Semantic --> Rank
         Corrections["Local corrections"] --> Rank
         Rank -->|"Confident match"| Options["Extract options"]
@@ -93,8 +93,6 @@ flowchart LR
         Validate --> Runner["Run tools in a worker or the browser page"]
         Files["Attached files or text"] --> Runner
         Runner --> Results["Intermediate previews and final result"]
-        Split -.->|"Consented Smart mode for hard chains"| Smart["WebLLM worker"]
-        Smart --> Validate
     end
     Split -.->|"Opt-in command text only"| Jev["Next.js server and TypeSafe Jev"]
     Jev --> Validate
@@ -121,9 +119,9 @@ The committed index is built from registry titles, descriptions, aliases and exa
 
 - Each tool exports metadata and a runner from one file under `src/tools`. A generated registry lets the command interface read tool metadata and load implementations when needed.
 - The editor turns matches into text, parameter tokens, file slots, and step separators. It preserves the underlying sentence as you edit and validates token changes against the tool registry.
-- The scoring parser answers immediately. After a short delay a worker loads the bundled 23 MB MiniLM encoder. It ranks tool descriptions by meaning and fuses those ranks with lexical scores and tool patterns. Attached file types restrict candidates. The worker receives command text locally. See [held-out scores](docs/parser-eval.md).
-- Optional Smart mode tries the WebGPU planner on uncertain multi-step commands after consent. TypeSafe Jev is separately opt-in. Zod validates options and input compatibility before execution. [WebLLM API reference](https://webllm.mlc.ai/docs/user/api_reference.html).
-- The runner processes tool input, files, and results on the device. Choose **Download** in the command bar to get the optional 870 MB browser AI model, or **Not now** to keep using the scorer. The model is cached in IndexedDB and shared by seven Local AI tools. MODNet handles background removal locally. [Quantized model manifest](https://huggingface.co/mlc-ai/Qwen2.5-1.5B-Instruct-q4f16_1-MLC/blob/main/tensor-cache.json).
+- The scoring parser answers immediately. After a short delay a worker loads the bundled 23 MB MiniLM encoder. It ranks tool descriptions by meaning, with strong lexical cues taking priority where applicable. Attached file types restrict candidates, and uncertain matches can offer three choices. The worker receives command text locally. See [held-out scores](docs/parser-eval.md).
+- TypeSafe Jev is opt-in. Zod validates options and input compatibility before execution.
+- The runner processes tool input, files and results on the device. Background removal uses the local MODNet model.
 
 JPEG-to-PDF embeds the original compressed image and applies EXIF orientation on the page. AVIF export appears when the browser canvas can encode it. The 2× upscaler uses resampling. PDF text redaction covers matching text runs and rasterizes affected pages, removing selectable text on those pages. The beta works with searchable text and handles basic PDFs. Inspect the saved file before sharing it.
 
@@ -134,6 +132,12 @@ Workflows accept up to 24 input files and 60 MiB total, or up to four media file
 Set `TYPESAFE_API_KEY` in `.env.local`, restart the app, and open **Browse tools → Local mode → Use TypeSafe Jev**. The key stays on the server. When enabled, a submitted command can be sent to Jev if the local planner has no valid plan. Attached files, text entered in a tool's input panel, and results stay on the device. [TypeSafe quick start](https://docs.typesafe.ai/introduction/quickstart).
 
 ## Add a tool in five minutes
+
+### Human benchmark
+
+Run `npm run bench:human` to open the development-only human benchmark at `http://127.0.0.1:7320/bench`. A participant sees 30 task descriptions and can export the commands they would use. Save that export as `tests/fixtures/human-phrasings.json` and evaluate it with `npm run eval:semantic -- public/search --human`. The free-text answer is kept for review and excluded from scoring.
+
+### Registry setup
 
 1. Copy the [tool template](docs/tool-template.ts.txt) to `src/tools/<category>/<toolId>.ts`. Match the file name to the tool ID.
 2. Give the tool a clear title, aliases, fields, input/output types, and at least three distinct example prompts. Add an input and expected result to examples that can run in the unit suite. Keep large dependencies inside a dynamic import in `run`.

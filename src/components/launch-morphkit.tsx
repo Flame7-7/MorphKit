@@ -46,7 +46,7 @@ export function LaunchMorphKit({ tool }: { tool?: StarterTool }) {
     const offline = process.env.NODE_ENV === "production" && "serviceWorker" in navigator ?
       window.setTimeout(() => {
         void navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => undefined);
-      }, 1000) : undefined;
+      }, 3500) : undefined;
     const search = window.setTimeout(() => {
       void import("@/lib/semantic-client").then(({ warmSemantic }) => warmSemantic()).catch(() => undefined);
     }, 3200);

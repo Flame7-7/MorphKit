@@ -1,5 +1,52 @@
 # MorphKit launch changes
 
+## Matching and confidence re-evaluation
+
+The 613 held-out commands and labels stayed frozen. Rules used registry examples, regression sentences and the tuning fixture. Corpus generation used held-out embeddings only to reject leakage.
+
+| Metric | Baseline | Splitter checkpoint | Semantic ranking plus hard cues |
+| --- | ---: | ---: | ---: |
+| Single-clause top 1, independent of the splitter | 399/610 (65.4%) | 399/610 (65.4%) | 421/610 (69.0%) |
+| Single-clause top 3, independent of the splitter | 544/610 (89.2%) | 544/610 (89.2%) | 544/610 (89.2%) |
+| Segmentation, clause-count agreement | 85.8% | 94.8% | 94.6% |
+| Correct independently extracted fields, tuning only | 6/6 | 6/6 | 6/6 |
+| Full accepted plans | 290/613 (47.3%) | 315/613 (51.4%) | 268/613 (43.7%) |
+| Intended tool in top three when the matcher offered rows | 127/194 (65.5%) | 126/169 (74.6%) | 222/280 (79.3%) |
+| Precision among accepted held-out plans | 290/417 (69.5%) | 315/442 (71.3%) | 268/330 (81.2%) |
+| Whole-workflow tool top 1 / top 3 | 56.8% / 77.0% | 61.8% / 84.2% | 64.8% / 84.2% |
+
+The tighter threshold accepted 15 of 16 tuning cases, all correct, and included the intended tool in the remaining suggestion list. On held-out commands it offered more useful suggestions, with fewer accepted plans. Suggestion inclusion measures the rows the matcher would offer for the unresolved step. Actual participant acceptance has not been measured. Held-out options have no labels, so field accuracy is measured on tuning with the intended tool supplied.
+
+The final splitter preserved the existing contract that explicitly sequenced unsupported steps cause an error. It added 50 regression tests covering upload limits, number grouping, dates, ranges, quotes and subordinate phrases. Direction cues add 24 tests covering JSON/YAML, JSON/XML, CSV/JSON, CSV/TSV, CSV/Markdown and HTML/Markdown. The 75% / 92% / 70% targets remain open.
+
+### Consolidated tools
+
+**Export JPEG with quality** and **Export WebP with quality** use **Convert images** in the workspace. Both older URLs redirect with the correct format. Their old IDs remain valid for workflows and the benchmark. PNG was already in the shared converter. ICO, BMP and animated GIF have distinct processing or input requirements.
+
+### Training and reranking
+
+Two 5,550-passage experiments expanded the index from 568,704 to 2,699,904 bytes. The first generated pass reached **66.1% / 85.6%** on held-out. The more varied pass, with question, casual, typo-style and Hinglish templates, reached **64.1% / 84.7%**. Both had weaker tuning-set semantic top-three scores than the compact index, so the compact index remains the runtime default. The expanded-index build rejects normalized exact matches and cosine similarity above 0.88 against the frozen prompts. A build with a deliberately seeded exact match failed as expected. The training files are generated and spot-checked, with full human review still pending.
+
+The 23.1 MB quantized MS MARCO MiniLM cross-encoder reranked the first eight candidates offline. It scored **62.3% top 1 / 78.1% top 3**, compared with **64.8% / 84.2%** before reranking. The browser uses semantic ranking with hard lexical cues. [Cross-encoder model card](https://huggingface.co/Xenova/ms-marco-MiniLM-L-6-v2)
+
+The training entry point uses seed 2957, contrastive multiple-negatives ranking loss and registry hard negatives by default. It accepts tuning-only confusion pairs and checks that the int8 ONNX export stays under 30 MB. [Sentence Transformers training](https://huggingface.co/blog/train-sentence-transformers)
+
+The development benchmark serves 30 randomized descriptions and exports a labeled fixture plus an optional free-text response. It is outside the Next.js build. A participant fixture and human accuracy measurements are still pending.
+
+### Verification and mobile performance
+
+The updated production build passed typecheck, 499 unit tests, the 150,000-byte initial bundle gate and 42 Playwright tests. The suite covers the JPEG/WebP redirects, experimental opt-in, offline reload and the real search worker. A separate Chromium smoke test confirmed all 30 benchmark entries and the exported schema.
+
+File tool routes retain the lightweight first screen. The search worker starts after 3.2 seconds and service-worker registration moved from 1 to 3.5 seconds. Lighthouse 13.8.0 ran against the production build using simulated mobile Chrome 158. A workspace package install overlapped these audits.
+
+| Consecutive run | Home performance / blocking time | Resize performance / blocking time |
+| --- | --- | --- |
+| 1 | 88 / 467 ms | 91 / 376 ms |
+| 2 | 96 / 236 ms | 92 / 360 ms |
+| 3 | 95 / 267 ms | 95 / 264 ms |
+
+Both pages met 95 together on the third run. The three-consecutive-run target was missed. Accessibility, best practices and SEO scored 100 throughout. Smart mode is experimental and hidden until opened in settings. No new real WebLLM accuracy measurement was made.
+
 ## Semantic command matching update
 
 The frozen 613-command fixture stayed unchanged. Changes to cue strength and fallback confidence used the separate 16-case tuning set.
@@ -96,3 +143,38 @@ Desktop met the 95 target in both routes. Simulated-mobile performance remains b
 ### Demo
 
 The [22-second recording](docs/demo.mp4) types the four-step command, drops a PNG prepared from the bundled portrait, runs the workflow, and moves the before/after slider. The displayed ZIP is 170.9 KB, 75% smaller than the supplied PNG. The final video frame and the [desktop](docs/morphkit-desktop.png) and [mobile](docs/morphkit-mobile.png) screenshots were visually checked.
+
+## 30 worst held-out misses
+
+Segmentation failures outside the top three appear first. Ties follow fixture order. An abstention can still include the correct suggestion.
+
+1. "this photo's sideways, turn it clockwise" — **segmentation**. Expected imageRotate. Suggested imageRotate, imageSepia, imageFlip.
+2. "this qr photo has a url, read it" — **segmentation**. Expected imageQrRead. Suggested imageQrRead, qrCode, generateVcardQr.
+3. "the pdf attachment is too heavy for my mail, shrink its file size" — **segmentation**. Expected pdfCompress. Suggested pdfCompress, pdfWatermark, pdfInfo.
+4. "take out page 4 and keep the rest of the pdf" — **segmentation**. Expected pdfDelete.
+5. "video file too heavy to send, reduce the bytes" — **segmentation**. Expected videoCompress. Suggested videoCompress, videoConvert, videoSpeed.
+6. "need tags rather than object notation, convert this json to xml" — **segmentation**. Expected jsonToXml. Suggested textHashtags, textStripHtml, htmlEntitiesEncode.
+7. "try this pattern on the sample text and show matches" — **segmentation**. Expected regexTester. Selected generateLorem → textExtract.
+8. "compare the old and new passages and show edits" — **segmentation**. Expected textDiff. Suggested textDiff, aiSummarize, calcPercentageChange.
+9. "remove the tags and give me just text" — **segmentation**. Expected textStripHtml. Suggested hexDecode, hexEncode, rot13.
+10. "50 se 75 hua, percent increase?" — **segmentation**. Expected calcPercentageChange. Suggested calcSum, crc32, urlEncode.
+11. "I went to 18 of 22 lessons, what's the attendance rate" — **segmentation**. Expected calcAttendance. Selected calcAttendanceTarget → calcAttendance.
+12. "show my class attendance as a percentage from attended and total" — **segmentation**. Expected calcAttendance. Selected calcAttendance → calcSum.
+13. "add up these marks then divide by how many" — **segmentation**. Expected calcMean.
+14. "these are groups of eight bits, read them as text" — **segmentation**. Expected binaryDecode. Suggested binaryDecode, octalDecode, binaryEncode.
+15. "these base-eight byte values are hiding a sentence, decode them" — **segmentation**. Expected octalDecode. Suggested base64Decode, hexDecode, octalEncode.
+16. "give me hue, saturation and lightness for this color" — **segmentation**. Expected colorHsl. Suggested colorHsl, imageSaturation, colorHsv.
+17. "convert &amp; and &lt; into the characters they represent in this html string" — **segmentation**. Expected htmlEntitiesDecode. Suggested unitPower, unitVolume, audioConvert.
+18. "escape ampersands and angle brackets as HTML character references" — **segmentation**. Expected htmlEntitiesEncode. Suggested regexEscape, htmlEntitiesEncode, unicodeEscape.
+19. "break apart this link into its hostname, path, port and query fields" — **segmentation**. Expected parseUrl. Suggested queryToJson, sqlFormat, jsonToQuery.
+20. "what date and time does unix epoch 1700000000 represent" — **segmentation**. Expected timestampToDate. Suggested timestampToDate, dateToTimestamp, unitTime.
+21. "take this table with tab separators and put commas between the cells" — **segmentation**. Expected tsvToCsv. Selected csvToTsv → textJoin.
+22. "my script has Windows CRLF, switch the newlines to LF" — **segmentation**. Expected convertLineEndings. Suggested crc32, convertLineEndings, cronExplain.
+23. "make this audio slowly start and fade away at the end" — **segmentation**. Expected audioFade. Suggested audioSpeed, audioSilence, audioReverse.
+24. "show me the recording's codec and duration" — **segmentation**. Expected audioInfo. Suggested videoConcat, audioInfo, barcode.
+25. "play this sound file backwards and export it" — **segmentation**. Expected audioReverse. Selected audioReverse → fileUnzip.
+26. "this movie was filmed sideways, rotate it upright" — **segmentation**. Expected videoRotate. Suggested videoRotate, imageRotate, videoReverse.
+27. "work out my car's liters per hundred kilometers from fuel used and distance" — **segmentation**. Expected calcFuelEconomy. Selected calcFuelEconomy → unitLength.
+28. "make the letters alternate between lowercase and uppercase" — **segmentation**. Expected textAlternatingCase. Suggested textLowercase, textAlternatingCase, textSwapCase.
+29. "erase the numbers from the text and keep the rest" — **segmentation**. Expected textRemoveDigits. Suggested textReverseWords, textRepeat, textUnique.
+30. "capitalize the start of each sentence and make the rest lower case" — **segmentation**. Expected textSentenceCase. Selected textSentenceCase → textLowercase.
