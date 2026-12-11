@@ -1,4 +1,4 @@
-import { planWithModel, type PlannerReply, type PlannerRequest } from "./local-planner";
+import { planWithModel, type PlannerPreparation, type PlannerReply, type PlannerRequest } from "./local-planner";
 
 const model = "Qwen2.5-1.5B-Instruct-q4f16_1-MLC";
 const requests = new Set<number>();
@@ -11,12 +11,16 @@ function send(message: PlannerReply) {
   self.postMessage(message);
 }
 
-async function loadEngine() {
+async function loadEngine(mode: PlannerPreparation) {
   const gpu = (navigator as unknown as { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
   if (!await gpu?.requestAdapter()) throw new Error("Local AI needs a WebGPU-capable browser and device.");
-  const { CreateMLCEngine, prebuiltAppConfig } = await import(/* webpackChunkName: "heavy-webllm" */ "@mlc-ai/web-llm");
+  const { CreateMLCEngine, hasModelInCache, prebuiltAppConfig } = await import(/* webpackChunkName: "heavy-webllm" */ "@mlc-ai/web-llm");
+  const appConfig = { ...prebuiltAppConfig, cacheBackend: "indexeddb" } as const;
+  if (mode === "cached" && !await hasModelInCache(model, appConfig)) {
+    throw new Error("The model was removed from browser storage. Download it again to use browser AI.");
+  }
   return CreateMLCEngine(model, {
-    appConfig: { ...prebuiltAppConfig, cacheBackend: "indexeddb" },
+    appConfig,
     initProgressCallback(report) {
       latest = { progress: report.progress, text: report.progress >= 1 ? "Local AI ready" : "Downloading local AI…" };
       for (const id of requests) send({ id, type: "progress", report: latest });
@@ -38,10 +42,15 @@ self.onmessage = (event: MessageEvent<PlannerRequest | { cancel: number }>) => {
     if (!requests.has(id)) return;
     let initialized = false;
     try {
-      engine ??= loadEngine();
+      if ("prepare" in message) engine ??= loadEngine(message.prepare);
+      if (!engine) throw new Error("Download the browser model to use local AI.");
       const active = await engine;
       initialized = true;
       if (!requests.has(id)) return;
+      if ("prepare" in message) {
+        send({ id, type: "ready" });
+        return;
+      }
       generating = { id, interrupt: () => active.interruptGenerate() };
       if ("input" in message) {
         const answer = await active.chat.completions.create({

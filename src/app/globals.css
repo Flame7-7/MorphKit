@@ -45,6 +45,8 @@ small,.quiet,.quiet-status { color: var(--muted); }
 .workspace-footer { align-self: flex-end; padding: 8px clamp(16px, 4vw, 44px) max(14px, env(safe-area-inset-bottom)); color: var(--muted); }
 .workspace-footer a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
 .size-saved { color: var(--success); }
+.model-download { position: relative; }
+.model-download button { text-decoration: underline; text-underline-offset: 3px; }
 .morph-card { position: relative; box-sizing: content-box; border: 1px solid var(--line); border-radius: 16px; background: var(--bar); overflow: clip; transition: height 200ms ease-out; }
 .morph-card:focus-within { box-shadow: 0 0 0 1px var(--focus); }
 .card-body { display: flow-root; }

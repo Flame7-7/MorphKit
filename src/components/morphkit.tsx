@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { rankClause, splitPrompt, stepFromClause, UncertainCommand } from "@/lib/intent";
 import type { PlannerProgress } from "@/lib/local-planner";
-import { planLocally, resetLocalPlanner } from "@/lib/planner-client";
+import { planLocally } from "@/lib/planner-client";
 import type { ToolData } from "@/lib/runner";
 import { accepts, acceptsFiles, toolDetails, toolIds, type ToolId } from "@/lib/tools";
 import { MAX_BYTES, MAX_FILES, MAX_PROMPT, MAX_TEXT, parsePlan, type Plan, type Source } from "@/lib/workflow";
@@ -19,6 +19,7 @@ import { fileLabel, filesKind, fileStart, isFileKind, optionLabel, replaceValue,
 import { SentenceToken } from "./sentence-token";
 import { readToolList, writeToolList } from "./tool-history";
 import { ToolPalette } from "./tool-palette";
+import { usePlannerDownload } from "./use-planner-download";
 import { useWorkflow } from "./use-workflow";
 import { MostUsed, useMostUsed, WorkspaceFooter, WorkspaceNavigation } from "./workspace-navigation";
 
@@ -37,7 +38,10 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
   const [match, setMatch] = useState<Match | undefined>(() => initialTool && !initialCommand
     ? { command: initial.trim(), plan: starterPlan(initialTool), source: "manual" } : undefined);
   const [draft, setDraft] = useState<ToolData>();
+  const download = usePlannerDownload();
+  const [showModelOffer, setShowModelOffer] = useState(false);
   const [useAI, setUseAI] = useState(true);
+  const useLocalModel = useAI && download.state === "ready";
   const [useJev, setUseJev] = useState(false);
   const [planning, setPlanning] = useState(false);
   const [plannerProgress, setPlannerProgress] = useState<PlannerProgress>();
@@ -147,7 +151,7 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
         return;
       }
       const task = queue.current.then(async () => {
-        if (!valid() || !useAI) return;
+        if (!valid() || !useLocalModel) return;
         return planLocally(query, abort.signal, (report) => { if (valid()) updatePlannerProgress(report); }).catch(() => undefined);
       });
       queue.current = task;
@@ -165,7 +169,7 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
       });
     }, timing.current.delay);
     return () => { clearTimeout(timer); abort.abort(); };
-  }, [query, inputKind, useAI, fileChoices, inline, browse]);
+  }, [query, inputKind, useLocalModel, fileChoices, inline, browse]);
 
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
@@ -399,7 +403,7 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
     try {
       let resolved = active;
       if (pinned.current !== query && resolved?.source !== "ai-local") {
-        if (useAI) {
+        if (useLocalModel) {
           const existing = local.current?.command === query ? local.current.task
             : planLocally(query, request.signal, setPlannerProgress).catch(() => undefined);
           const planned = await existing;
@@ -433,6 +437,10 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
       pinned.current = query;
       setMatch(resolved);
       remember(resolved.plan.steps[0].tool);
+      if (resolved.plan.steps.some(({ tool }) => toolDetails(tool).category === "Local AI") && download.state !== "ready") {
+        if (download.state === "later") download.offer();
+        return;
+      }
       await now.run(resolved.plan, liveDraft);
     } catch (error) {
       if (!request.signal.aborted) {
@@ -478,15 +486,15 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
   const progress = now.running ? { step: now.progress, fraction: now.toolProgress?.progress ?? .45 } : undefined;
   const settings = <details className="palette-mode">
     <summary>{useJev ? "Jev enabled" : "Local mode"}</summary>
-    <label><input type="checkbox" checked={useAI} onChange={(event) => {
+    {download.state === "ready" ? <label><input type="checkbox" checked={useAI} onChange={(event) => {
       cancelPlanning();
       setUseAI(event.target.checked);
-      if (event.target.checked) resetLocalPlanner();
-    }} /> Use browser AI</label>
+    }} /> Use browser AI</label> : <button type="button" className="quiet" disabled={download.state === "downloading"}
+      onClick={() => { download.offer(); setShowModelOffer(true); setBrowse(false); }}>Set up browser AI</button>}
     <label><input type="checkbox" checked={useJev} onChange={(event) => setUseJev(event.target.checked)} /> Use TypeSafe Jev</label>
     <label><input type="checkbox" checked={debug} onChange={(event) => setDebug(event.target.checked)} /> Show planner source</label>
     <p>{useJev ? "Files and results stay in your browser. Submitted commands may use Jev." : "Everything runs in your browser. No uploads."}</p>
-    <p>Browser AI downloads an approximately 870 MB model on first use. Jev can receive a command after you enable it and press Run.</p>
+    <p>Browser AI uses an optional model download. Jev can receive a command after you enable it and press Run.</p>
   </details>;
 
   const step = plan?.steps[activeStep] ? activeStep : 0;
@@ -626,9 +634,7 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
           </div>}
           {debug && active && <small className="source-label">{active.source}</small>}
           {output && <span className="sr-only" role="status">Result ready.</span>}
-          {plannerProgress && <p className="quiet-status" role="status">{plannerProgress.progress < 1
-            ? "Downloading browser model · " + Math.round(plannerProgress.progress * 100) + "%"
-            : "Planning on this device…"}</p>}
+          {plannerProgress && <p className="quiet-status" role="status">Planning on this device…</p>}
           {now.running && <span className="sr-only" role="status">Running step {now.progress + 1} of {plan?.steps.length}</span>}
           {now.error && <p role="alert">{now.error}</p>}
           {notice && <p className="quiet-status" role={notice.error ? "alert" : "status"}>{notice.text}</p>}
@@ -649,7 +655,17 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
           <span role="status">No match. Closest tools are shown above.</span>
           <button type="button" className="quiet" onClick={() => setBrowse(true)}>Browse tools</button>
         </div>}
-        {!browse && !plan && plannerProgress && <p className="bar-message" role="status">Downloading browser model · approximately 870 MB · {Math.round(plannerProgress.progress * 100)}%</p>}
+        {!browse && download.state === "downloading" && <div className="bar-message command-actions model-download">
+          <div className="top-progress" aria-hidden="true"><span style={{ transform: "scaleX(" + download.progress + ")" }} /></div>
+          <span role="status">Downloading browser model · {Math.round(download.progress * 100)}%</span>
+          <button type="button" className="quiet" onClick={download.decline}>Cancel download</button>
+        </div>}
+        {!browse && download.state === "offer" && (query || showModelOffer || download.error) && <div className="bar-message model-download">
+          <p>Smarter commands need a one-time 870 MB download. Works offline after.</p>
+          {download.error && <p role="status">{download.error}</p>}
+          <button type="button" className="quiet" onClick={() => void download.start("download")}>Download</button>
+          <button type="button" className="quiet" onClick={download.decline}>Not now</button>
+        </div>}
         {!browse && !plan && notice && <p className="bar-message" role={notice.error ? "alert" : "status"}>{notice.text}</p>}
       </MorphCard>
       {!browse && !query && <MostUsed shortcuts={shortcuts} onChoose={(id) => void chooseTool(id)} />}

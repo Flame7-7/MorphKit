@@ -1,11 +1,11 @@
 import { parsePlan } from "./workflow";
-import type { PlannerProgress, PlannerReply, PlannerRequest } from "./local-planner";
+import type { PlannerPreparation, PlannerProgress, PlannerReply, PlannerRequest } from "./local-planner";
 
 let worker: Worker | undefined;
 let serial = 0;
 let unavailable: string | undefined;
-type Request = { prompt: string } | { instruction: string; input: string };
-type Result = Extract<PlannerReply, { type: "result" | "generated" }>;
+type Request = { prompt: string } | { instruction: string; input: string } | { prepare: PlannerPreparation };
+type Result = Extract<PlannerReply, { type: "result" | "generated" | "ready" }>;
 
 export function resetLocalPlanner() {
   unavailable = undefined;
@@ -28,7 +28,10 @@ function requestFromWorker(request: Request, signal: AbortSignal, onProgress: (r
     }
     function abort() {
       cleanup();
-      channel.postMessage({ cancel: id });
+      if ("prepare" in request) {
+        channel.terminate();
+        if (worker === channel) worker = undefined;
+      } else channel.postMessage({ cancel: id });
       reject(signal.reason);
     }
     function fail() {
@@ -54,9 +57,16 @@ function requestFromWorker(request: Request, signal: AbortSignal, onProgress: (r
     channel.addEventListener("message", receive);
     channel.addEventListener("error", fail);
     signal.addEventListener("abort", abort, { once: true });
-    timeout = setTimeout(fail, 240_000);
+    timeout = setTimeout(fail, "prepare" in request ? 900_000 : 240_000);
     try { channel.postMessage({ ...request, id } satisfies PlannerRequest); } catch { fail(); }
   });
+}
+
+export async function prepareLocalPlanner(mode: PlannerPreparation, signal: AbortSignal,
+  onProgress: (report: PlannerProgress) => void) {
+  resetLocalPlanner();
+  const result = await requestFromWorker({ prepare: mode }, signal, onProgress);
+  if (result.type !== "ready") throw new Error("The browser model is unavailable.");
 }
 
 export async function planLocally(prompt: string, signal: AbortSignal, onProgress: (report: PlannerProgress) => void) {

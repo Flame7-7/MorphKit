@@ -18,11 +18,13 @@ test.beforeEach(async ({ page }, info) => {
         const channel = new EventTarget();
         return Object.assign(channel, {
           terminate() {},
-          postMessage(message: { id?: number }) {
+          postMessage(message: { id?: number; prepare?: "download" | "cached" }) {
             if (message.id === undefined) return;
+            if (message.prepare) document.body.dataset.plannerPrepare = message.prepare;
             queueMicrotask(() => channel.dispatchEvent(new MessageEvent("message", {
               data: simulateSuccess ?
-                { id: message.id, type: "result", plan: { steps: [{ tool: "imageResize", options: { width: 640 } }] } } :
+                message.prepare ? { id: message.id, type: "ready" } :
+                  { id: message.id, type: "result", plan: { steps: [{ tool: "imageResize", options: { width: 640 } }] } } :
                 { id: message.id, type: "error", message: "WebGPU unavailable in this test.", unavailable: true },
             })));
           },
@@ -105,8 +107,12 @@ test("an old planner reply cannot reopen the image card after an edit", async ({
         if ((args[1] as WorkerOptions | undefined)?.name !== "morphkit-local-planner") return Reflect.construct(target, args, constructor);
         const channel = new EventTarget();
         return Object.assign(channel, {
-          postMessage(message: { id?: number }) {
+          postMessage(message: { id?: number; prepare?: string }) {
             if (message.id === undefined) return;
+            if (message.prepare) {
+              queueMicrotask(() => channel.dispatchEvent(new MessageEvent("message", { data: { id: message.id, type: "ready" } })));
+              return;
+            }
             setTimeout(() => {
               channel.dispatchEvent(new MessageEvent("message", { data: {
                 id: message.id, type: "result", plan: { steps: [{ tool: "imageResize", options: { width: 640 } }] },
@@ -122,6 +128,7 @@ test("an old planner reply cannot reopen the image card after an edit", async ({
   await page.goto("/");
   const editor = page.getByRole("textbox", { name: "Describe a task" });
   await editor.fill("resize photos to 640px");
+  await page.getByRole("button", { name: "Download", exact: true }).click();
   await expect(page.locator("body")).toHaveAttribute("data-plan-started", "true");
   await editor.fill("remind me");
   await expect(page.locator("body")).toHaveAttribute("data-late-plan-delivered", "true");
@@ -170,8 +177,52 @@ test("the local LLM stub handles language beyond the regex and marks its source"
   await showDebug(page);
   const command = page.getByRole("textbox", { name: "Describe a task" });
   await command.fill("Give this picture a horizontal extent of six hundred and forty pixels");
+  expect(await page.locator("body").getAttribute("data-planner-prepare")).toBeNull();
+  await page.getByRole("button", { name: "Download", exact: true }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-planner-prepare", "download");
   await expect(page.getByRole("button", { name: "Width in pixels", exact: true })).toHaveText(/640/);
   await expect(page.getByText("ai-local", { exact: true })).toBeVisible();
+});
+
+test("declining the model download persists and the local scoring parser stays live", async ({ page }) => {
+  await page.goto("/");
+  const command = page.getByRole("textbox", { name: "Describe a task" });
+  await command.fill("Format JSON");
+  await expect(page.getByRole("textbox", { name: "Input text" })).toBeVisible();
+  await expect(page.locator("body")).not.toHaveAttribute("data-planner-prepare");
+  await page.getByRole("button", { name: "Not now", exact: true }).click();
+  await page.reload();
+  await command.fill("how many words is this");
+  await expect(page.getByRole("textbox", { name: "Input text" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Not now", exact: true })).toHaveCount(0);
+  await expect(page.locator("body")).not.toHaveAttribute("data-planner-prepare");
+});
+
+test("cancelling an in-progress model download terminates the worker", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.Worker = new Proxy(window.Worker, {
+      construct(target, args, constructor) {
+        if ((args[1] as WorkerOptions | undefined)?.name !== "morphkit-local-planner") return Reflect.construct(target, args, constructor);
+        const channel = new EventTarget();
+        return Object.assign(channel, {
+          terminate() { document.body.dataset.plannerTerminated = "true"; },
+          postMessage(message: { id: number; prepare?: string }) {
+            if (!message.prepare) return;
+            queueMicrotask(() => channel.dispatchEvent(new MessageEvent("message", {
+              data: { id: message.id, type: "progress", report: { progress: .42, text: "Downloading" } },
+            })));
+          },
+        });
+      },
+    });
+  });
+  await page.goto("/");
+  await page.getByRole("textbox", { name: "Describe a task" }).fill("Format JSON");
+  await page.getByRole("button", { name: "Download", exact: true }).click();
+  await expect(page.getByText("Downloading browser model · 42%")).toBeVisible();
+  await page.getByRole("button", { name: "Cancel download", exact: true }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-planner-terminated", "true");
+  await expect(page.getByRole("textbox", { name: "Input text" })).toBeVisible();
 });
 
 test("the command card changes from image controls to a text tool in place", async ({ page }) => {

@@ -6,11 +6,14 @@ import { MAX_PROMPT, MAX_STEPS, parsePlan, type Plan } from "./workflow";
 type Message = { role: "system" | "user" | "assistant"; content: string };
 export type Complete = (messages: Message[], schema: string) => Promise<string>;
 export type PlannerProgress = { progress: number; text: string };
-export type PlannerRequest = { id: number; prompt: string } | { id: number; instruction: string; input: string };
+export type PlannerPreparation = "download" | "cached";
+export type PlannerRequest = { id: number } & ({ prompt: string } | { instruction: string; input: string } |
+  { prepare: PlannerPreparation });
 export type PlannerReply =
   | { id: number; type: "progress"; report: PlannerProgress }
   | { id: number; type: "result"; plan: unknown }
   | { id: number; type: "generated"; text: string }
+  | { id: number; type: "ready" }
   | { id: number; type: "error"; message: string; unavailable: boolean };
 
 function instructions(ids: ToolId[]) {
