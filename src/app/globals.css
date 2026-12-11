@@ -32,7 +32,18 @@ small,.quiet,.quiet-status { color: var(--muted); }
 .primary { display: inline-flex; align-items: center; min-height: 34px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--active); text-decoration: none; font-weight: 500; }
 .sentence-page { min-height: 100svh; }
 .workbench { display: flow-root; outline: 0; }
-.sentence-stage { width: min(680px, 92vw); margin-inline: auto; padding: 30svh 0 24px; }
+.sentence-stage { width: min(680px, 92vw); margin-inline: auto; padding: 30svh 0 84px; }
+.workspace-header { position: absolute; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px clamp(16px, 4vw, 44px); }
+.workspace-brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; text-decoration: none; }
+.workspace-brand img { display: block; }
+.all-tools { min-height: 40px; padding-inline: 14px; }
+.most-used { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 10px 20px 0; }
+.most-used span { color: var(--muted); }
+.most-used button { padding: 4px 3px; background: transparent; border-color: transparent; }
+.most-used button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.coffee-link { position: fixed; z-index: 2; right: clamp(16px, 4vw, 44px); bottom: max(18px, env(safe-area-inset-bottom)); padding: 9px 13px; border: 1px solid var(--line); border-radius: 9px; background: var(--bar); text-decoration: none; }
+.coffee-link summary { list-style: none; }
+.coffee-link p { position: absolute; right: 0; bottom: calc(100% + 8px); width: max-content; max-width: 75vw; padding: 9px 13px; border: 1px solid var(--line); border-radius: 9px; background: var(--bar); color: var(--muted); }
 .morph-card { position: relative; box-sizing: content-box; border: 1px solid var(--line); border-radius: 16px; background: var(--bar); overflow: clip; transition: height 200ms ease-out; }
 .morph-card:focus-within { box-shadow: 0 0 0 1px var(--focus); }
 .card-body { display: flow-root; }

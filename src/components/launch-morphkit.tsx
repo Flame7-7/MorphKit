@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ToolId } from "@/lib/tools";
 import type { MorphKit as Workspace } from "./morphkit";
 import { commandPlaceholder, IdleSentence, MorphCard, useIdleSentence } from "./sentence-chrome";
+import { MostUsed, useMostUsed, WorkspaceNavigation } from "./workspace-navigation";
 
 type Action = "focus" | "tools";
 
@@ -12,6 +13,8 @@ export function LaunchMorphKit({ tool }: { tool?: { id: ToolId; title: string; s
   const [command, setCommand] = useState("");
   const [action, setAction] = useState<Action>();
   const [files, setFiles] = useState<File[]>();
+  const [shortcut, setShortcut] = useState<ToolId>();
+  const { shortcuts } = useMostUsed();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(Boolean(tool));
   const idle = useIdleSentence(!action && !tool);
@@ -57,7 +60,7 @@ export function LaunchMorphKit({ tool }: { tool?: { id: ToolId; title: string; s
 
   if (component) {
     const Loaded = component;
-    return <Loaded initialTool={tool?.id} initialCommand={command} initialFiles={files} activate={action} />;
+    return <Loaded initialTool={shortcut ?? tool?.id} initialCommand={command} initialFiles={files} activate={action} />;
   }
 
   function start(next: Action, value = command) {
@@ -72,6 +75,7 @@ export function LaunchMorphKit({ tool }: { tool?: { id: ToolId; title: string; s
       setFiles(Array.from(event.dataTransfer.files));
       start("focus");
     }}>
+    <WorkspaceNavigation onBrowse={() => { setShortcut(undefined); start("tools"); }} expanded={action === "tools"} />
     <div className="workbench" tabIndex={-1}>
     <section className="sentence-stage" aria-label="Command and tools">
       {tool && <h1 className="sr-only">{tool.title}</h1>}
@@ -85,6 +89,10 @@ export function LaunchMorphKit({ tool }: { tool?: { id: ToolId; title: string; s
       </div></div>
         {error && <p className="bar-message" role="alert">{error}</p>}
       </MorphCard>
+      {!tool && !action && <MostUsed shortcuts={shortcuts} onChoose={(id) => {
+        setShortcut(id);
+        start("focus", "");
+      }} />}
     </section>
     </div>
   </main>;

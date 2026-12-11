@@ -124,7 +124,7 @@ test("reduced motion disables the bar's height transition", async ({ page }) => 
   await expect(card).toHaveAttribute("data-mode", "none");
 });
 
-test("the only idle object is a 56px Inter command row and the result stays inside it", async ({ page }) => {
+test("the 56px Inter command bar keeps results inside it and records tool use", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   const card = page.locator(".morph-card");
@@ -133,11 +133,23 @@ test("the only idle object is a 56px Inter command row and the result stays insi
   await expect(page.locator(".command-row")).toHaveCSS("height", "56px");
   await expect(editor).toHaveCSS("font-family", /^Inter/);
   await expect(editor).toHaveCSS("font-size", "20px");
-  await expect(page.getByRole("button")).toHaveCount(0);
+  await expect(card.getByRole("button")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "MorphKit home" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Buy me a coffee" })).toHaveAttribute("href", /^https:\/\/(www\.)?buymeacoffee\.com\//);
+  const allTools = page.locator(".workspace-header").getByRole("button", { name: "All tools" });
+  await allTools.click();
+  await expect(page.getByRole("region", { name: "Tools", exact: true })).toBeVisible();
+  await page.getByRole("searchbox", { name: "Search tools" }).press("Escape");
   await editor.fill("sha256 of hello");
   await expect(card.getByRole("button", { name: /^Copy result: 2cf24dba/ })).toBeVisible();
   await expect(page.locator(".morph-card")).toHaveCount(1);
   await expect(card.getByRole("button", { name: /^Run/ })).toHaveCount(0);
+  await editor.press("Escape");
+  await page.reload();
+  const shortcuts = page.getByRole("navigation", { name: "Most used tools" });
+  await expect(shortcuts.getByRole("button").first()).toHaveText("Hash text");
+  await shortcuts.getByRole("button", { name: "Hash text" }).click();
+  await expect(page.getByRole("textbox", { name: "Input text" })).toBeVisible();
 });
 
 test("the local LLM stub handles language beyond the regex and marks its source", async ({ page }) => {

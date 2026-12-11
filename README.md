@@ -12,7 +12,9 @@ Type a tool name or a task into the command bar. When a list of matches appears,
 2. Drop files anywhere on the page or use the file picker in the card. Dropping a photo or PDF into an empty editor offers compatible tools.
 3. Compare image results with the before-and-after slider, download files, or copy text. Press **Enter** to submit a heavy command or copy a live text result. Press **Esc** to reset the card.
 
-With the command bar empty, press **/** to search the catalogue or open privacy and planner settings. **Ctrl+K** or **⌘K** focuses the editor. **Tab** moves between controls and **Escape** clears the command.
+Select **All tools** or press **/** from the empty command bar to search the catalogue or open privacy and planner settings. **Most used** ranks tools by completed runs in this browser and shows starter tools when there is no history. **Ctrl+K** or **⌘K** focuses the editor. **Tab** moves between controls and **Escape** clears the command.
+
+The support button links to Cornellia’s Buy Me a Coffee profile. Set `NEXT_PUBLIC_MORPHKIT_COFFEE_URL` before building to use another profile.
 
 | Try this command | What it does |
 | --- | --- |

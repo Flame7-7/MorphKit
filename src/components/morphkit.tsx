@@ -20,16 +20,18 @@ import { SentenceToken } from "./sentence-token";
 import { readToolList, writeToolList } from "./tool-history";
 import { ToolPalette } from "./tool-palette";
 import { useWorkflow } from "./use-workflow";
+import { MostUsed, useMostUsed, WorkspaceNavigation } from "./workspace-navigation";
 
 type Match = { command: string; plan: Plan; source: Source };
 type Notice = { text: string; error?: boolean };
 
-export function MorphKit({ initialTool, initialCommand = "", initialFiles, activate }: {
+export function MorphKit({ initialTool: requestedTool, initialCommand = "", initialFiles, activate }: {
   initialTool?: ToolId;
   initialCommand?: string;
   initialFiles?: File[];
   activate?: "focus" | "tools";
 }) {
+  const initialTool = requestedTool && toolIds.includes(requestedTool) ? requestedTool : undefined;
   const initial = initialCommand || (initialTool ? starterSentence(initialTool) : "");
   const [prompt, setPrompt] = useState(initial);
   const [match, setMatch] = useState<Match | undefined>(() => initialTool && !initialCommand
@@ -50,6 +52,8 @@ export function MorphKit({ initialTool, initialCommand = "", initialFiles, activ
   const [dragging, setDragging] = useState(false);
   const [debug, setDebug] = useState(false);
   const [activeStep, setActiveStep] = useState(0);
+  const { shortcuts, record } = useMostUsed();
+  const lastUsedTool = useRef<{ id: ToolId; revision: number } | undefined>(undefined);
   const [expandedText, setExpandedText] = useState(false);
   const [fileChoices, setFileChoices] = useState<ToolId[]>([]);
   const adjusted = useRef(new Map<string, string | number>());
@@ -72,6 +76,15 @@ export function MorphKit({ initialTool, initialCommand = "", initialFiles, activ
   const fileKind = first && isFileKind(first.input) ? first.input : undefined;
   const files = draft && "files" in draft && fileKind && accepts(fileKind, draft.kind) ? draft.files : [];
   const now = useWorkflow();
+  const recordResult = useEffectEvent((id: ToolId) => {
+    if (lastUsedTool.current?.id === id && lastUsedTool.current.revision === revision.current) return;
+    lastUsedTool.current = { id, revision: revision.current };
+    record(id, toolDetails(id).title);
+  });
+  const resultTool = plan?.steps[0].tool;
+  useEffect(() => {
+    if (now.result && resultTool) recordResult(resultTool);
+  }, [now.result, resultTool]);
   const idle = useIdleSentence(!prompt && !focused && !browse);
   const nodes = useMemo(() => {
     if (plan?.steps[0].tool !== "unitLength" || !inline?.text) return sentenceNodes(prompt, plan);
@@ -226,6 +239,7 @@ export function MorphKit({ initialTool, initialCommand = "", initialFiles, activ
   }
 
   async function chooseTool(id: ToolId) {
+    if (!toolIds.includes(id)) return;
     setCommand("");
     setBrowse(false);
     remember(id);
@@ -498,6 +512,10 @@ export function MorphKit({ initialTool, initialCommand = "", initialFiles, activ
       setDragging(false);
       void attach(Array.from(event.dataTransfer.files));
     }}>
+    <WorkspaceNavigation onBrowse={() => {
+      setBrowse(!browse);
+      if (browse) focusEditor();
+    }} expanded={browse} />
     <div className="workbench" tabIndex={-1}>
     <section className="sentence-stage" aria-label="Command and tools">
       {initialTool && !now.result && <h1 className="sr-only">{toolDetails(initialTool).title}</h1>}
@@ -620,6 +638,7 @@ export function MorphKit({ initialTool, initialCommand = "", initialFiles, activ
         {!browse && !plan && plannerProgress && <p className="bar-message" role="status">Downloading browser model · approximately 870 MB · {Math.round(plannerProgress.progress * 100)}%</p>}
         {!browse && !plan && notice && <p className="bar-message" role={notice.error ? "alert" : "status"}>{notice.text}</p>}
       </MorphCard>
+      {!browse && !query && <MostUsed shortcuts={shortcuts} onChoose={(id) => void chooseTool(id)} />}
     </section>
     </div>
   </main>;
