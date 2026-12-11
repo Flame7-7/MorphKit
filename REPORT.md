@@ -29,13 +29,15 @@ Two 5,550-passage experiments expanded the index from 568,704 to 2,699,904 bytes
 
 The 23.1 MB quantized MS MARCO MiniLM cross-encoder reranked the first eight candidates offline. It scored **62.3% top 1 / 78.1% top 3**, compared with **64.8% / 84.2%** before reranking. The browser uses semantic ranking with hard lexical cues. [Cross-encoder model card](https://huggingface.co/Xenova/ms-marco-MiniLM-L-6-v2)
 
-The training entry point uses seed 2957, contrastive multiple-negatives ranking loss and registry hard negatives by default. It accepts tuning-only confusion pairs and checks that the int8 ONNX export stays under 30 MB. [Sentence Transformers training](https://huggingface.co/blog/train-sentence-transformers)
+The training entry point uses seed 2957, contrastive multiple-negatives ranking loss and registry hard negatives by default. It accepts tuning-only confusion pairs and checks that the int8 ONNX export stays under 30 MB. The experiment uses a single CPU epoch with batch size 24 and learning rate 2e-5. An older datasets release failed with the installed PyArrow, so the retry required datasets 4.4 or newer. [Sentence Transformers training](https://huggingface.co/blog/train-sentence-transformers)
+
+The CPU run completed all 232 steps and exported a 22,986,750-byte int8 ONNX encoder. With the same compact registry passages, the trained candidate reached **70.0% / 91.1%** single-clause ranking, **65.6% / 86.0%** whole-workflow ranking, and **49.1%** accepted plans. Its top-1 gains were about one point on single clauses and 0.8 points across workflows. Both fell short of the five-point shipping gate, so the app continues to use the pretrained encoder.
 
 The development benchmark serves 30 randomized descriptions and exports a labeled fixture plus an optional free-text response. It is outside the Next.js build. A participant fixture and human accuracy measurements are still pending.
 
 ### Verification and mobile performance
 
-The updated production build passed typecheck, 499 unit tests, the 150,000-byte initial bundle gate and 42 Playwright tests. The suite covers the JPEG/WebP redirects, experimental opt-in, offline reload and the real search worker. A separate Chromium smoke test confirmed all 30 benchmark entries and the exported schema.
+The updated production build passed typecheck, 499 unit tests, the 150,000-byte initial bundle gate and 42 Playwright tests. The suite covers the JPEG/WebP redirects, experimental opt-in, offline reload and the real search worker. Separate Chromium smoke tests confirmed all 30 benchmark entries, the export schema and the three selectable rows shown for a low-confidence semantic result. The production bench URL returned 404.
 
 File tool routes retain the lightweight first screen. The search worker starts after 3.2 seconds and service-worker registration moved from 1 to 3.5 seconds. Lighthouse 13.8.0 ran against the production build using simulated mobile Chrome 158. A workspace package install overlapped these audits.
 

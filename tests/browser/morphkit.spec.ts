@@ -98,6 +98,8 @@ test("calculator and UUID show live results, and a fragment stays idle", async (
 test("an unmatched command offers three tools and opens the library", async ({ page }) => {
   await page.goto("/");
   const editor = page.getByRole("textbox", { name: "Describe a task" });
+  await editor.focus();
+  await expect(editor).toHaveAttribute("autocapitalize", "off");
   await editor.fill("quokkaplumbus zorbtext");
   await editor.press("Enter");
   await expect(page.getByRole("option")).toHaveCount(3);

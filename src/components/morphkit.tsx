@@ -142,16 +142,16 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
     ? { kind: "text", text: inline.text } : draft, [inline, draft]);
   const alternatives = useMemo(() => {
     if (fileChoices.length) return fileChoices;
+    const compatible = (id: ToolId) => !inputKind || !isFileKind(inputKind) || accepts(toolDetails(id).input, inputKind);
     if (!browse && query && unmatched === query && !plan) {
-      const compatible = (id: ToolId) => !inputKind || !isFileKind(inputKind) || accepts(toolDetails(id).input, inputKind);
       return [...new Set([...rankClause(query, query, inputKind).map(({ id }) => id),
         ...commandSuggestions(query).map(({ tool }) => tool), ...toolIds])].filter(compatible).slice(0, 3);
     }
     if (browse || query !== lookup || query.length < 3 || !readyCommand(query) || proposing || plan) return [];
     const ranks = rankClause(query, query, inputKind);
-    if (ranks[1] && ranks[1].score >= 35 && ranks[0].score - ranks[1].score < 10) return [];
     return [...new Set([...ranks.filter(({ score }) => score >= 35).map(({ id }) => id),
-      ...commandSuggestions(query).filter(({ score }) => score >= 4).map(({ tool }) => tool)])].slice(0, 6);
+      ...commandSuggestions(query).filter(({ score }) => score >= 4).map(({ tool }) => tool),
+      ...ranks.map(({ id }) => id)])].filter(compatible).slice(0, 3);
   }, [browse, query, lookup, proposing, plan, inputKind, fileChoices, unmatched]);
 
   const visibleAlternatives = !browse && !plan && semanticChoices?.query === query && semanticChoices.ids.length
