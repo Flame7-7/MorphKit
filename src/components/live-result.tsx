@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import type { ToolResult } from "@/lib/runner";
-import { parsePlan } from "@/lib/workflow";
+import { parsePlan, type Plan } from "@/lib/workflow";
 import { Comparison, FileThumbnail, MediaPreview, useFileUrl } from "./media-preview";
 
 function Download({ file }: { file: File }) {
@@ -60,8 +60,46 @@ function size(bytes: number) {
     (bytes >= 1e6 ? " MB" : bytes >= 1000 ? " KB" : " B");
 }
 
-export function FileResult({ result, inputs, comparisons, controls, jev }: {
-  result?: Exclude<ToolResult, { kind: "text" }>; inputs: File[]; comparisons: File[]; controls?: ReactNode; jev: boolean;
+function formatLabel(files: File[]) {
+  const formats = new Set(files.map(({ name }) => {
+    const extension = /\.([a-z\d]{1,8})$/i.exec(name)?.[1].toUpperCase();
+    return extension === "JPEG" ? "JPG" : extension;
+  }));
+  return formats.size === 1 ? formats.values().next().value : undefined;
+}
+
+function ResultSize({ before, after, source, target, tracksSize }: {
+  before: number; after: number; source?: string; target?: string; tracksSize: boolean;
+}) {
+  const [display, setDisplay] = useState(after);
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { setDisplay(after); return; }
+    let frame: number;
+    const start = performance.now();
+    const tick = (time: number) => {
+      const fraction = Math.min(1, Math.max(0, (time - start) / 300));
+      setDisplay(Math.round(after * (1 - (1 - fraction) ** 3)));
+      if (fraction < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [after]);
+  const delta = before ? Math.round((after - before) * 100 / before) : 0;
+  const conversion = source && target && source !== target;
+  return <small aria-label={(conversion ? source + " to " + target + ", " : "") + size(after) +
+    (tracksSize && delta < 0 ? ", " + Math.abs(delta) + " percent smaller" : "")}>
+    <span aria-hidden="true">
+      {conversion ? source + " → " + target + " · " : tracksSize && before ? size(before) + " → " : ""}
+      {size(display)}
+      {tracksSize && before > 0 && (delta < 0
+        ? <> · <span className="size-saved">{delta}%</span></>
+        : after > before ? " · grew by " + size(after - before) : null)}
+    </span>
+  </small>;
+}
+
+export function FileResult({ result, inputs, comparisons, controls, jev, plan }: {
+  result?: Exclude<ToolResult, { kind: "text" }>; inputs: File[]; comparisons: File[]; controls?: ReactNode; jev: boolean; plan: Plan;
 }) {
   const [index, setIndex] = useState(0);
   const [error, setError] = useState("");
@@ -71,7 +109,7 @@ export function FileResult({ result, inputs, comparisons, controls, jev }: {
   const original = inputs[selected]?.type.startsWith("image/") ? inputs[selected] : undefined;
   const before = inputs.reduce((sum, file) => sum + file.size, 0);
   const after = result?.files.reduce((sum, file) => sum + file.size, 0) ?? 0;
-  const delta = before ? Math.round((after - before) * 100 / before) : 0;
+  const tracksSize = plan.steps.some(({ tool }) => /compress|resize|optimize/i.test(tool));
   async function zip(files: File[]) {
     setZipping(true);
     setError("");
@@ -96,7 +134,8 @@ export function FileResult({ result, inputs, comparisons, controls, jev }: {
     {(result?.kind === "video" || result?.kind === "audio") && result.files[0] &&
       <MediaPreview key={result.files[0].name + result.files[0].lastModified} file={result.files[0]} kind={result.kind} />}
     {controls}
-    {result && <div className="result-actions"><small>{before ? size(before) + " → " : ""}{size(after)}{before ? " (" + (delta > 0 ? "+" : "") + delta + "%)" : ""}</small>
+    {result && <div className="result-actions"><ResultSize before={before} after={after}
+      source={formatLabel(inputs)} target={formatLabel(result.files)} tracksSize={tracksSize} />
       {result.files.length === 1 ? <Download file={result.files[0]} /> : result.files.length > 1 &&
         <button type="button" className="primary" aria-label="Download all (ZIP)" disabled={zipping}
           onClick={() => void zip(result.files)}>{zipping ? "Creating ZIP…" : "Download ZIP"}</button>}</div>}

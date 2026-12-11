@@ -55,15 +55,17 @@ function coffeeUrl() {
 }
 
 export function WorkspaceNavigation({ onBrowse, expanded }: { onBrowse: () => void; expanded: boolean }) {
-  const coffee = coffeeUrl();
-  return <>
-    <header className="workspace-header">
+  return <header className="workspace-header">
       <a className="workspace-brand" href="/" aria-label="MorphKit home">
         <img src="/icon.svg" width="28" height="28" alt="" />MorphKit
       </a>
-      <button type="button" className="all-tools" aria-expanded={expanded} onClick={onBrowse}>All tools</button>
-    </header>
-    {coffee ? <a className="coffee-link" href={coffee} target="_blank" rel="noopener noreferrer">Buy me a coffee</a>
-      : <details className="coffee-link"><summary>Buy me a coffee</summary><p>Support link coming soon.</p></details>}
-  </>;
+      <button type="button" className="all-tools" aria-expanded={expanded} onClick={onBrowse}>All tools <span aria-hidden="true">/</span></button>
+    </header>;
+}
+
+export function WorkspaceFooter() {
+  const coffee = coffeeUrl();
+  return coffee && <footer className="workspace-footer">
+    <a href={coffee} target="_blank" rel="noopener noreferrer">Buy me a coffee</a>
+  </footer>;
 }

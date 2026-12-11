@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ToolId } from "@/lib/tools";
 import type { MorphKit as Workspace } from "./morphkit";
 import { commandPlaceholder, IdleSentence, MorphCard, useIdleSentence } from "./sentence-chrome";
-import { MostUsed, useMostUsed, WorkspaceNavigation } from "./workspace-navigation";
+import { MostUsed, useMostUsed, WorkspaceFooter, WorkspaceNavigation } from "./workspace-navigation";
 
 type Action = "focus" | "tools";
 
@@ -95,5 +95,6 @@ export function LaunchMorphKit({ tool }: { tool?: { id: ToolId; title: string; s
       }} />}
     </section>
     </div>
+    <WorkspaceFooter />
   </main>;
 }

@@ -20,7 +20,7 @@ import { SentenceToken } from "./sentence-token";
 import { readToolList, writeToolList } from "./tool-history";
 import { ToolPalette } from "./tool-palette";
 import { useWorkflow } from "./use-workflow";
-import { MostUsed, useMostUsed, WorkspaceNavigation } from "./workspace-navigation";
+import { MostUsed, useMostUsed, WorkspaceFooter, WorkspaceNavigation } from "./workspace-navigation";
 
 type Match = { command: string; plan: Plan; source: Source };
 type Notice = { text: string; error?: boolean };
@@ -600,7 +600,7 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
                 }} /><TextCount value={pair[field]} /></label>;
             })}
           </div>}
-          {(fileResult || fileKind && toolOptions) && <FileResult result={fileResult} inputs={files}
+          {(fileResult || fileKind && toolOptions) && <FileResult result={fileResult} inputs={files} plan={plan}
             comparisons={fileKind === "images" ? now.comparisons : []} controls={fileKind ? toolOptions : undefined} jev={active?.source === "jev" || useJev} />}
           {mode === "calculator" && output && <div className="result-center">
             <CopyResult key={output} value={output} large />
@@ -655,5 +655,6 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
       {!browse && !query && <MostUsed shortcuts={shortcuts} onChoose={(id) => void chooseTool(id)} />}
     </section>
     </div>
+    <WorkspaceFooter />
   </main>;
 }

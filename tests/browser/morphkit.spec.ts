@@ -62,7 +62,9 @@ test("image command morphs, processes a dropped image and downloads WebP without
     target.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer }));
   }, fixture.buffer.toString("base64"));
   await expect(page.getByRole("slider", { name: "Compare before and after" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Result" })).toContainText(/→.*%/);
+  const receipt = page.getByRole("region", { name: "Result" });
+  await expect(receipt).toContainText(/PNG → WEBP · .* (?:B|KB)/);
+  await expect(receipt).not.toContainText(/\+\d+%/);
   await expect(page.getByRole("button", { name: /^Run/ })).toHaveCount(0);
   const download = page.waitForEvent("download");
   await page.getByRole("link", { name: "Download photo.webp" }).click();
