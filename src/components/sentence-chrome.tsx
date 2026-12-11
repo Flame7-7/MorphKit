@@ -1,18 +1,12 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { MorphGlyph } from "./morph-glyph";
-import { idleCommands, starterCommands } from "./starter-commands";
+import { idleCommands } from "./starter-commands";
 
-export function SentenceHeader({ total, browse }: { total: number; browse: () => void }) {
-  return <header className="sentence-header">
-    <a className="wordmark" href="/" aria-label="MorphKit">MorphKit</a>
-    <button type="button" aria-haspopup="dialog" onClick={browse} aria-label={"Browse " + total + " tools"}><kbd aria-hidden="true">/</kbd></button>
-  </header>;
-}
+export const commandPlaceholder = "What do you want to do?";
 
 export function IdleSentence({ value }: { value: string }) {
-  return <span className="idle-sentence" aria-hidden="true">{value}<span className="idle-caret" /></span>;
+  return <span className="idle-sentence" aria-hidden="true">{value}</span>;
 }
 
 export function MorphCard({ children, mode = "idle" }: { children: ReactNode; mode?: string }) {
@@ -28,63 +22,44 @@ export function MorphCard({ children, mode = "idle" }: { children: ReactNode; mo
     observer.observe(body);
     return () => observer.disconnect();
   }, []);
-  return <div className="morph-card" ref={shell} data-mode={mode}><MorphGlyph mode={mode} /><div ref={content} className="card-body">{children}</div></div>;
-}
-
-export function SentenceExamples({ choose, preview }: {
-  choose: (prompt: string) => void;
-  preview: (prompt?: string) => void;
-}) {
-  return <div className="sentence-examples">
-    <nav aria-label="Example commands" onMouseLeave={(event) => {
-      const focused = document.activeElement;
-      preview(focused instanceof HTMLButtonElement && event.currentTarget.contains(focused) ? focused.dataset.prompt : undefined);
-    }}>
-      {starterCommands.map(([label, prompt]) => <button type="button" key={label} aria-label={label}
-        data-prompt={prompt} onMouseEnter={() => preview(prompt)} onFocus={() => preview(prompt)}
-        onBlur={() => preview()} onClick={() => choose(prompt)}>
-        {label}
-      </button>)}
-    </nav>
-  </div>;
+  return <div className="morph-card" ref={shell} data-mode={mode}><div ref={content} className="card-body">{children}</div></div>;
 }
 
 export function useIdleSentence(enabled: boolean) {
-  const [example, setExample] = useState(idleCommands[0]);
-  const [preview, setPreview] = useState<string>();
+  const [example, setExample] = useState(commandPlaceholder);
   useEffect(() => {
-    if (!enabled || preview) return;
+    if (!enabled) return;
     const preference = matchMedia("(prefers-reduced-motion: reduce)");
     let timer: ReturnType<typeof setTimeout>;
     let index = 0;
-    let position = idleCommands[index].length;
-    let deleting = true;
+    let position = 0;
+    let deleting = false;
 
     function tick() {
       const sentence = idleCommands[index];
       position += deleting ? -1 : 1;
-      setExample(sentence.slice(0, position));
-      if (position === 0) {
+      setExample(sentence.slice(0, position) || commandPlaceholder);
+      if (deleting && position === 0) {
         index = (index + 1) % idleCommands.length;
         deleting = false;
       }
       if (position === sentence.length && !deleting) {
         deleting = true;
-        timer = setTimeout(tick, 2300);
-      } else timer = setTimeout(tick, deleting ? 23 : 38);
+        timer = setTimeout(tick, 3600);
+      } else timer = setTimeout(tick, deleting ? 38 : 63);
     }
 
     function start() {
       clearTimeout(timer);
       index = 0;
-      position = idleCommands[0].length;
-      deleting = true;
-      setExample(idleCommands[0]);
-      if (!preference.matches) timer = setTimeout(tick, 2800);
+      position = 0;
+      deleting = false;
+      setExample(commandPlaceholder);
+      if (!preference.matches) timer = setTimeout(tick, 6200);
     }
     start();
     preference.addEventListener("change", start);
     return () => { clearTimeout(timer); preference.removeEventListener("change", start); };
-  }, [enabled, preview]);
-  return { idle: preview ?? example, preview: setPreview };
+  }, [enabled]);
+  return enabled ? example : commandPlaceholder;
 }

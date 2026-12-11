@@ -3,18 +3,18 @@
 import { useEffect, useRef, useState } from "react";
 import type { ToolId } from "@/lib/tools";
 import type { MorphKit as Workspace } from "./morphkit";
-import { IdleSentence, MorphCard, SentenceExamples, SentenceHeader, useIdleSentence } from "./sentence-chrome";
+import { commandPlaceholder, IdleSentence, MorphCard, useIdleSentence } from "./sentence-chrome";
 
 type Action = "focus" | "tools";
 
-export function LaunchMorphKit({ total, tool }: { total: number; tool?: { id: ToolId; title: string; sentence: string } }) {
+export function LaunchMorphKit({ tool }: { tool?: { id: ToolId; title: string; sentence: string } }) {
   const [component, setComponent] = useState<typeof Workspace>();
   const [command, setCommand] = useState("");
   const [action, setAction] = useState<Action>();
   const [files, setFiles] = useState<File[]>();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(Boolean(tool));
-  const { idle, preview } = useIdleSentence(!action && !tool);
+  const idle = useIdleSentence(!action && !tool);
   const pending = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -72,20 +72,19 @@ export function LaunchMorphKit({ total, tool }: { total: number; tool?: { id: To
       setFiles(Array.from(event.dataTransfer.files));
       start("focus");
     }}>
-    <SentenceHeader total={total} browse={() => start("tools")} />
     <div className="workbench" tabIndex={-1}>
     <section className="sentence-stage" aria-label="Command and tools">
       {tool && <h1 className="sr-only">{tool.title}</h1>}
       <MorphCard><div className="command-row"><div className="editor-frame">
-        {!action && !tool && <IdleSentence value={idle} />}
-        <div ref={pending} className="sentence-editor" role="textbox" aria-label="Describe a task" aria-multiline="false"
+        {!command && !tool && <IdleSentence value={action ? commandPlaceholder : idle} />}
+        <div ref={pending} className="sentence-editor" role="textbox" aria-label="Describe a task" aria-placeholder={commandPlaceholder} aria-multiline="false"
           contentEditable suppressContentEditableWarning spellCheck={false} enterKeyHint="go"
           onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) event.preventDefault(); }}
           onFocus={() => start("focus")}
           onInput={(event) => start("focus", (event.currentTarget.textContent ?? "").slice(0, 500))}>{tool?.sentence}</div>
-      </div></div></MorphCard>
-      <SentenceExamples preview={preview} choose={(example) => start("focus", example)} />
-      {error && <p role="alert">{error}</p>}
+      </div></div>
+        {error && <p className="bar-message" role="alert">{error}</p>}
+      </MorphCard>
     </section>
     </div>
   </main>;

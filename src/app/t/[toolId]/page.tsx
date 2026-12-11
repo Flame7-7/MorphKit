@@ -26,6 +26,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ToolPage({ params }: Props) {
   const tool = await getTool(params);
-  return <LaunchMorphKit total={toolIds.length} tool={{ id: tool.id, title: tool.title,
+  return <LaunchMorphKit tool={{ id: tool.id, title: tool.title,
     sentence: tool.examples[0]?.prompt ?? tool.title }} />;
 }

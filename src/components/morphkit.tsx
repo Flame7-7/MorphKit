@@ -12,7 +12,7 @@ import { commandSuggestions } from "./command-discovery";
 import { FileThumbnail, MediaPreview } from "./media-preview";
 import { ColorOutput, CopyResult, FileResult, PdfStrip, TextCount, TextOutput } from "./live-result";
 import { confident, hasInput, inlineIntent, needsRun, readyCommand } from "./card-intent";
-import { MorphCard, SentenceExamples, SentenceHeader, useIdleSentence } from "./sentence-chrome";
+import { MorphCard, useIdleSentence } from "./sentence-chrome";
 import { SentenceEditor, type SentenceHistory } from "./sentence-editor";
 import { fileLabel, filesKind, fileStart, isFileKind, optionLabel, replaceValue, scoreSentence, sentenceNodes,
   starterPlan, starterSentence, type FieldToken } from "./sentence-model";
@@ -23,11 +23,6 @@ import { useWorkflow } from "./use-workflow";
 
 type Match = { command: string; plan: Plan; source: Source };
 type Notice = { text: string; error?: boolean };
-
-function showTools(dialog: HTMLDialogElement | null) {
-  if (dialog && !dialog.open) dialog.showModal();
-  dialog?.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
-}
 
 export function MorphKit({ initialTool, initialCommand = "", initialFiles, activate }: {
   initialTool?: ToolId;
@@ -45,8 +40,9 @@ export function MorphKit({ initialTool, initialCommand = "", initialFiles, activ
   const [planning, setPlanning] = useState(false);
   const [plannerProgress, setPlannerProgress] = useState<PlannerProgress>();
   const [notice, setNotice] = useState<Notice>();
-  const [suggest, setSuggest] = useState(true);
-  const [highlight, setHighlight] = useState(-1);
+  const [lookup, setLookup] = useState("");
+  const [browse, setBrowse] = useState(false);
+  const [highlight, setHighlight] = useState(0);
   const [recents, setRecents] = useState(() => readToolList("recents"));
   const [focused, setFocused] = useState(false);
   const [fileMenu, setFileMenu] = useState(false);
@@ -54,6 +50,7 @@ export function MorphKit({ initialTool, initialCommand = "", initialFiles, activ
   const [dragging, setDragging] = useState(false);
   const [debug, setDebug] = useState(false);
   const [activeStep, setActiveStep] = useState(0);
+  const [expandedText, setExpandedText] = useState(false);
   const [fileChoices, setFileChoices] = useState<ToolId[]>([]);
   const adjusted = useRef(new Map<string, string | number>());
   const revision = useRef(0);
@@ -62,7 +59,6 @@ export function MorphKit({ initialTool, initialCommand = "", initialFiles, activ
   const editor = useRef<HTMLDivElement>(null);
   const history = useRef<SentenceHistory>(null);
   const picker = useRef<HTMLInputElement>(null);
-  const palette = useRef<HTMLDialogElement>(null);
   const fileToken = useRef<HTMLButtonElement>(null);
   const pending = useRef<AbortController | null>(null);
   const proposed = useRef<AbortController | null>(null);
@@ -76,7 +72,7 @@ export function MorphKit({ initialTool, initialCommand = "", initialFiles, activ
   const fileKind = first && isFileKind(first.input) ? first.input : undefined;
   const files = draft && "files" in draft && fileKind && accepts(fileKind, draft.kind) ? draft.files : [];
   const now = useWorkflow();
-  const { idle, preview } = useIdleSentence(!prompt && !focused);
+  const idle = useIdleSentence(!prompt && !focused && !browse);
   const nodes = useMemo(() => {
     if (plan?.steps[0].tool !== "unitLength" || !inline?.text) return sentenceNodes(prompt, plan);
     const parts = /^(\s*)(-?\d+(?:\.\d+)?)(\s*)(\w+)(\s+(?:to|in)\s+)(\w+)(\s*)$/i.exec(prompt);
@@ -99,16 +95,17 @@ export function MorphKit({ initialTool, initialCommand = "", initialFiles, activ
   const mode = first?.category === "Numbers & Calculators" ? "calculator" : first?.category === "Color" ? "color" : first?.input ?? "idle";
   const output = now.result?.kind === "text" ? now.result.text : "";
   const inputText = inline?.text ?? (draft?.kind === "text" ? draft.text : "");
+  const longText = expandedText || inputText.length > 100 || inputText.includes("\n") || output.includes("\n");
   const liveDraft = useMemo<ToolData | undefined>(() => inline?.text
     ? { kind: "text", text: inline.text } : draft, [inline, draft]);
   const alternatives = useMemo(() => {
-    if (fileChoices.length) return fileChoices.map((id) => ({ id, sentence: toolDetails(id).title }));
-    if (!query || !suggest || proposing || plan) return [];
+    if (fileChoices.length) return fileChoices;
+    if (browse || query !== lookup || query.length < 3 || !readyCommand(query) || proposing || plan) return [];
     const ranks = rankClause(query, query, inputKind);
-    if (plan && !(ranks.length > 1 && ranks[0].score < 65 && ranks[0].score - ranks[1].score <= 4)) return [];
-    return [...new Set([...commandSuggestions(query).map(({ tool }) => tool), ...ranks.map(({ id }) => id)])]
-      .slice(0, 3).map((id) => ({ id, sentence: starterSentence(id) }));
-  }, [query, suggest, proposing, plan, inputKind, fileChoices]);
+    if (ranks[1] && ranks[1].score >= 35 && ranks[0].score - ranks[1].score < 10) return [];
+    return [...new Set([...ranks.filter(({ score }) => score >= 35).map(({ id }) => id),
+      ...commandSuggestions(query).filter(({ score }) => score >= 4).map(({ tool }) => tool)])].slice(0, 6);
+  }, [browse, query, lookup, proposing, plan, inputKind, fileChoices]);
 
   const runLive = useEffectEvent((current: Plan, data?: ToolData) => { void now.run(current, data); });
   useEffect(() => {
@@ -119,10 +116,12 @@ export function MorphKit({ initialTool, initialCommand = "", initialFiles, activ
 
   const updatePlannerProgress = useEffectEvent((report: PlannerProgress) => setPlannerProgress(report));
   useEffect(() => {
-    if (!readyCommand(query) || fileChoices.length || proposed.current || pinned.current === query) return;
+    if (browse || (!inline && (query.length < 3 || !readyCommand(query))) ||
+      fileChoices.length || proposed.current || pinned.current === query) return;
     const abort = new AbortController();
     const current = revision.current;
     const timer = window.setTimeout(() => {
+      setLookup(query);
       const valid = () => !abort.signal.aborted && revision.current === current && pinned.current !== query;
       if (inline && valid()) {
         setMatch({ command: query, plan: inline.plan, source: "regex" });
@@ -147,20 +146,20 @@ export function MorphKit({ initialTool, initialCommand = "", initialFiles, activ
       });
     }, timing.current.delay);
     return () => { clearTimeout(timer); abort.abort(); };
-  }, [query, inputKind, useAI, fileChoices, inline]);
+  }, [query, inputKind, useAI, fileChoices, inline, browse]);
 
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
       if (event.isComposing) return;
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        palette.current?.close();
-        editor.current?.focus();
-      } else if (event.key === "/" && !event.altKey && !event.ctrlKey && !event.metaKey && !palette.current?.open) {
+        setBrowse(false);
+        focusEditor();
+      } else if (event.key === "/" && !event.altKey && !event.ctrlKey && !event.metaKey) {
         const editable = event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable]");
         if (editable && (event.target !== editor.current || editor.current.textContent)) return;
         event.preventDefault();
-        showTools(palette.current);
+        setBrowse(true);
       }
     }
     window.addEventListener("keydown", shortcut);
@@ -201,6 +200,7 @@ export function MorphKit({ initialTool, initialCommand = "", initialFiles, activ
 
   function setCommand(value: string) {
     revision.current++;
+    setLookup("");
     setMatch(undefined);
     setActiveStep(0);
     setFileChoices([]);
@@ -209,8 +209,7 @@ export function MorphKit({ initialTool, initialCommand = "", initialFiles, activ
     proposed.current = null;
     pinned.current = "";
     setProposing(false);
-    setSuggest(true);
-    setHighlight(-1);
+    setHighlight(0);
     setNotice(undefined);
     setFileMenu(false);
     setPrompt(value);
@@ -222,14 +221,13 @@ export function MorphKit({ initialTool, initialCommand = "", initialFiles, activ
     pinned.current = command.trim();
     setPrompt(command);
     setMatch({ command: command.trim(), plan: updated, source });
-    setSuggest(false);
-    setHighlight(-1);
+    setHighlight(0);
     now.clearResult();
   }
 
   async function chooseTool(id: ToolId) {
     setCommand("");
-    palette.current?.close();
+    setBrowse(false);
     remember(id);
     focusEditor();
     const sentence = starterSentence(id);
@@ -250,14 +248,6 @@ export function MorphKit({ initialTool, initialCommand = "", initialFiles, activ
     }
     pin(sentence, plan, "manual");
     if (editor.current === document.activeElement) focusEditor();
-  }
-
-  function chooseExample(example: string, input?: ToolData) {
-    setCommand(example);
-    try { pin(example, scoreSentence(example, input?.kind), "regex"); }
-    catch { /* Leave the example editable and let the planner resolve it. */ }
-    setDraft(input);
-    focusEditor();
   }
 
   async function attach(added: File[]) {
@@ -311,7 +301,7 @@ export function MorphKit({ initialTool, initialCommand = "", initialFiles, activ
   }
 
   const start = useEffectEvent(() => {
-    if (activate === "tools") showTools(palette.current);
+    if (activate === "tools") setBrowse(true);
     if (activate === "focus") editor.current?.focus();
     if (initialFiles?.length) void attach(initialFiles);
   });
@@ -368,6 +358,7 @@ export function MorphKit({ initialTool, initialCommand = "", initialFiles, activ
   }
 
   function editCommand(value: string, pasted = false) {
+    if (value === "/" && !prompt) { setBrowse(true); return; }
     const stamp = performance.now();
     const gap = stamp - timing.current.stamp;
     const intervals = pasted || gap >= 1500 || !timing.current.stamp ? [] : [...timing.current.intervals, gap].slice(-6);
@@ -379,8 +370,7 @@ export function MorphKit({ initialTool, initialCommand = "", initialFiles, activ
 
   async function submit() {
     if (!query || busy || proposed.current || pending.current) return;
-    setSuggest(false);
-    setHighlight(-1);
+    setHighlight(0);
     setNotice(undefined);
     const request = new AbortController();
     pending.current = request;
@@ -425,8 +415,7 @@ export function MorphKit({ initialTool, initialCommand = "", initialFiles, activ
       await now.run(resolved.plan, liveDraft);
     } catch (error) {
       if (!request.signal.aborted) {
-        setSuggest(true);
-        setNotice({ text: error instanceof Error ? error.message : "Couldn’t match a tool.", error: true });
+            setNotice({ text: error instanceof Error ? error.message : "Couldn’t match a tool.", error: true });
       }
     } finally {
       if (pending.current === request) {
@@ -438,12 +427,7 @@ export function MorphKit({ initialTool, initialCommand = "", initialFiles, activ
   }
 
   function editorKey(event: ReactKeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Escape") {
-      if (!alternatives.length || !suggest) { reset(); return; }
-      setSuggest(false);
-      setHighlight(-1);
-      return;
-    }
+    if (event.key === "Escape") { event.preventDefault(); reset(); return; }
     if ((event.key === "ArrowDown" || event.key === "ArrowUp") && alternatives.length) {
       event.preventDefault();
       const direction = event.key === "ArrowDown" ? 1 : -1;
@@ -452,7 +436,7 @@ export function MorphKit({ initialTool, initialCommand = "", initialFiles, activ
     }
     if (event.key === "Enter") {
       event.preventDefault();
-      if (alternatives[highlight]) chooseTool(alternatives[highlight].id);
+      if (alternatives[highlight]) chooseTool(alternatives[highlight]);
       else if (!manualRun && output) void navigator.clipboard.writeText(output).catch(() => undefined);
       else if (manualRun || !plan && readyCommand(query)) void submit();
     }
@@ -460,6 +444,7 @@ export function MorphKit({ initialTool, initialCommand = "", initialFiles, activ
 
   function reset() {
     adjusted.current.clear();
+    setExpandedText(false);
     setCommand("");
     setDraft(undefined);
     setMatch(undefined);
@@ -480,6 +465,23 @@ export function MorphKit({ initialTool, initialCommand = "", initialFiles, activ
     <p>Browser AI downloads an approximately 870 MB model on first use. Jev can receive a command after you enable it and press Run.</p>
   </details>;
 
+  const step = plan?.steps[activeStep] ? activeStep : 0;
+  const fields = plan ? Object.entries(toolDetails(plan.steps[step].tool).fields) : [];
+  const toolOptions = plan && mode !== "calculator" && fields.length > 0 && (<div className="tool-options">
+    {fields.map(([name, field]) => {
+      const token = nodes.find((node): node is FieldToken => node.type === "field" && node.name === name && node.step === step)
+        ?? { type: "field" as const, name, field, value: plan.steps[step].options[name], unit: "", source: "",
+          start: prompt.length, end: prompt.length, step };
+      return <div key={name} className="tool-option"><small>{field.label}</small>
+        {field.type === "select" && field.values.length <= 6 ? <div className="segments" role="group" aria-label={field.label}>
+          {field.values.map((value) => <button type="button" key={value} aria-pressed={(token.value ?? field.default) === value}
+            disabled={busy} onClick={() => updateField(token, value)}>{optionLabel(value)}</button>)}</div>
+          : <SentenceToken token={{ ...token, value: token.value ?? (field.type === "number" && field.optional ? undefined : field.default) }}
+            disabled={busy} onValue={(value) => updateField(token, value)} />}</div>;
+    })}
+  </div>);
+  const fileResult = now.result?.kind === "text" ? undefined : now.result;
+
   return <main className="sentence-page" data-dragging={dragging || undefined}
     onFocusCapture={(event) => { if (event.target === editor.current) setFocused(true); }}
     onBlurCapture={(event) => { if (event.target === editor.current) setFocused(false); }}
@@ -496,14 +498,14 @@ export function MorphKit({ initialTool, initialCommand = "", initialFiles, activ
       setDragging(false);
       void attach(Array.from(event.dataTransfer.files));
     }}>
-    <SentenceHeader total={toolIds.length} browse={() => { if (!now.running) showTools(palette.current); }} />
     <div className="workbench" tabIndex={-1}>
     <section className="sentence-stage" aria-label="Command and tools">
       {initialTool && !now.result && <h1 className="sr-only">{toolDetails(initialTool).title}</h1>}
       <MorphCard mode={mode}>
         {plannerProgress && !plan && <div className="top-progress" aria-hidden="true">
           <span style={{ transform: "scaleX(" + plannerProgress.progress + ")" }} /></div>}
-        <div className="command-row"><SentenceEditor editor={editor} text={prompt} nodes={nodes} idle={idle} maxLength={MAX_PROMPT}
+        {browse && <ToolPalette onClose={() => { setBrowse(false); focusEditor(); }} onChoose={chooseTool} recents={recents} settings={settings} />}
+        <div className="command-row" hidden={browse}><SentenceEditor editor={editor} text={prompt} nodes={nodes} idle={idle} maxLength={MAX_PROMPT}
           activeDescendant={alternatives[highlight] ? "alternative-" + highlight : undefined}
           progress={progress} history={history} snapshot={active} onEdit={(value, restored, pasted) => {
             editCommand(value, pasted);
@@ -515,19 +517,15 @@ export function MorphKit({ initialTool, initialCommand = "", initialFiles, activ
               disabled={busy} aria-expanded={files.length ? fileMenu : undefined} data-inferred={!node.source || undefined}
               onClick={() => files.length ? setFileMenu(!fileMenu) : picker.current?.click()}
               onKeyDown={(event) => { if (event.key === "Escape") { setFileMenu(false); focusEditor(); } }}>
-              {fileKind === "images" && files.length > 0 && <span className="thumbnail-stack" aria-hidden="true">
-                {files.slice(0, 3).map((file, index) => <FileThumbnail file={file} key={file.name + index} />)}
-              </span>}
               {fileLabel(fileKind, files)}</button> : null} />
         </div>
-        {plan && first && <section className="sentence-controls" aria-label="Workflow">
+        {!browse && plan && first && <section className="sentence-controls" aria-label="Workflow">
           {(now.running || plannerProgress) && <div className="top-progress" aria-hidden="true"><span style={{
             transform: "scaleX(" + (plannerProgress?.progress ?? (now.progress + (now.toolProgress?.progress ?? .15)) / plan.steps.length) + ")",
           }} /></div>}
           {plan.steps.length > 1 && <ol className="pipeline" aria-label="Workflow steps">
             {plan.steps.map(({ tool }, index) => <li key={index} aria-current={(now.running ? now.progress : activeStep) === index ? "step" : undefined}>
               <button type="button" className="quiet" aria-expanded={activeStep === index} onClick={() => setActiveStep(index)}>{toolDetails(tool).title}</button>
-              {index === activeStep && <small>{toolDetails(tool).description}</small>}
             </li>)}
           </ol>}
           {fileKind && <input ref={picker} className="sr-only" type="file" tabIndex={-1} aria-label="Select files"
@@ -537,7 +535,7 @@ export function MorphKit({ initialTool, initialCommand = "", initialFiles, activ
           {fileKind && (!now.result || fileKind !== "images") && <button className="file-well" type="button" disabled={busy}
             onClick={() => files.length ? setFileMenu(!fileMenu) : picker.current?.click()}>
             {files.length > 0 && fileKind === "images" ? <FileThumbnail key={files[0].name + files[0].lastModified} file={files[0]} />
-              : <span className="well-symbol" aria-hidden="true">{files.length ? "▤" : "＋"}</span>}
+              : null}
             <span><strong>{files.length ? files.length > 1 ? files.length + " files attached" : files[0].name
               : "Drop " + (fileKind === "pdfs" ? "PDFs" : fileKind === "audio" || fileKind === "video" ? fileKind + " files" : fileKind) + " here"}</strong>
               <small>{files.length ? "Manage files" : "or choose from your device"}</small></span>
@@ -557,12 +555,12 @@ export function MorphKit({ initialTool, initialCommand = "", initialFiles, activ
           </div>}
           {files[0] && (fileKind === "video" || fileKind === "audio") && <MediaPreview key={files[0].name + files[0].lastModified} file={files[0]} kind={fileKind} />}
           {fileKind === "pdfs" && files[0] && <PdfStrip file={files[0]} operation={first.title} options={plan.steps[0].options} />}
-          {first.input === "text" && !inline?.text && <div className={mode === "text" ? "text-pair" : "text-pane"}>
-            <div className="text-pane"><label>Input<textarea className="plain-text" aria-label="Input text" disabled={busy}
+          {first.input === "text" && !inline?.text && <div className={mode === "text" && longText ? "text-pair" : "compact-text"}>
+            <div className="text-pane"><label><span>Input</span><textarea className="plain-text" aria-label="Input text" disabled={busy}
               value={inputText} maxLength={MAX_TEXT} placeholder="Paste or type text here" onChange={(event) => {
                 setDraft({ kind: "text", text: event.target.value }); now.clearResult();
-              }} /></label><div className="pane-meta"><TextCount value={inputText} /></div></div>
-            {mode === "text" && <TextOutput value={output} />}
+              }} onPaste={() => setExpandedText(true)} /></label><div className="pane-meta"><TextCount value={inputText} /></div></div>
+            {mode === "text" && (longText || output) && <TextOutput value={output} />}
           </div>}
           {first.input === "textPair" && <div className="text-pair">
             {(["first", "second"] as const).map((field) => {
@@ -574,12 +572,16 @@ export function MorphKit({ initialTool, initialCommand = "", initialFiles, activ
                 }} /><TextCount value={pair[field]} /></label>;
             })}
           </div>}
-          {now.result && now.result.kind !== "text" && <FileResult result={now.result} inputs={files}
-            comparisons={fileKind === "images" ? now.comparisons : []} jev={active?.source === "jev" || useJev} />}
-          {mode === "calculator" && <div className="result-center">
-            {output ? <CopyResult key={output} value={output} large /> : null}
-            <small>{inline?.text ? query : inputText || first.title}</small>
+          {(fileResult || fileKind && toolOptions) && <FileResult result={fileResult} inputs={files}
+            comparisons={fileKind === "images" ? now.comparisons : []} controls={fileKind ? toolOptions : undefined} jev={active?.source === "jev" || useJev} />}
+          {mode === "calculator" && output && <div className="result-center">
+            <CopyResult key={output} value={output} large />
           </div>}
+          {mode === "text" && inline?.text && output && (longText
+            ? <div className="text-pair"><label className="text-pane">Input
+              <textarea className="plain-text" aria-label="Input text" readOnly value={inline.text} /></label>
+              <TextOutput value={output} /></div>
+            : <div className="result-center compact-inline"><CopyResult key={output} value={output} large /></div>)}
           {mode === "color" && output && <ColorOutput value={output} source={inputText} />}
           {mode === "none" && output && <div className="result-center">
             <CopyResult key={output} value={output} large />
@@ -588,20 +590,7 @@ export function MorphKit({ initialTool, initialCommand = "", initialFiles, activ
           {mode === "none" && now.result && now.result.kind !== "text" &&
             <button type="button" className="quiet" onClick={() => void now.run(plan, liveDraft)}>Regenerate</button>}
           {output && (mode === "textPair" || fileKind) && <TextOutput value={output} />}
-          {mode !== "calculator" && <div className="tool-options">
-            {Object.entries(toolDetails(plan.steps[activeStep]?.tool ?? plan.steps[0].tool).fields).map(([name, field]) => {
-              const step = plan.steps[activeStep] ? activeStep : 0;
-              const token = nodes.find((node): node is FieldToken => node.type === "field" && node.name === name && node.step === step)
-                ?? { type: "field" as const, name, field, value: plan.steps[step].options[name], unit: "", source: "",
-                  start: prompt.length, end: prompt.length, step };
-              return <div key={name} className="tool-option"><small>{field.label}</small>
-                {field.type === "select" && field.values.length <= 6 ? <div className="segments" role="group" aria-label={field.label}>
-                  {field.values.map((value) => <button type="button" key={value} aria-pressed={(token.value ?? field.default) === value}
-                    disabled={busy} onClick={() => updateField(token, value)}>{optionLabel(value)}</button>)}</div>
-                  : <SentenceToken token={{ ...token, value: token.value ?? (field.type === "number" && field.optional ? undefined : field.default) }}
-                    disabled={busy} onValue={(value) => updateField(token, value)} />}</div>;
-            })}
-          </div>}
+          {!fileKind && toolOptions}
           {manualRun && <div className="command-actions">
             <button type="button" className="primary" disabled={busy || proposing}
               aria-label={useJev && !now.running ? "Ask Jev" : plan.steps.length > 1 ? "Run workflow" : "Run tool"}
@@ -616,27 +605,22 @@ export function MorphKit({ initialTool, initialCommand = "", initialFiles, activ
           {now.error && <p role="alert">{now.error}</p>}
           {notice && <p className="quiet-status" role={notice.error ? "alert" : "status"}>{notice.text}</p>}
         </section>}
-        {initialTool && active?.plan.steps[0].tool === initialTool && toolDetails(initialTool).examples.length > 1 &&
-          <div className="route-examples" aria-label="Tool examples">
-            {toolDetails(initialTool).examples.slice(1, 4).map(({ prompt: example, input }) =>
-              <button type="button" className="quiet" key={example} onClick={() => chooseExample(example, input)}>{example}</button>)}
-          </div>}
         <span className="sr-only" role="status">{plan ? plan.steps.map(({ tool }) => toolDetails(tool).title).join(", ") +
           ". " + nodes.filter(({ type }) => type === "field" || type === "files").length + " editable tokens." : ""}</span>
+        {alternatives.length > 0 && <ul className="command-suggestions" id="command-suggestions" role="listbox" aria-label="Command suggestions">
+          {alternatives.map((id, index) => {
+            const tool = toolDetails(id);
+            return <li key={id} role="option" id={"alternative-" + index} aria-selected={highlight === index}>
+              <button type="button" tabIndex={-1} onPointerMove={() => setHighlight(index)} onClick={() => void chooseTool(id)}>
+                <span>{tool.title}</span><small>{tool.category}</small>
+              </button>
+            </li>;
+          })}
+        </ul>}
+        {!browse && !plan && plannerProgress && <p className="bar-message" role="status">Downloading browser model · approximately 870 MB · {Math.round(plannerProgress.progress * 100)}%</p>}
+        {!browse && !plan && notice && <p className="bar-message" role={notice.error ? "alert" : "status"}>{notice.text}</p>}
       </MorphCard>
-        {alternatives.length > 0 && <div className="alternatives">
-          <span>Did you mean:</span>
-          <ul id="command-suggestions" role="listbox" aria-label="Command suggestions">
-            {alternatives.map(({ id, sentence }, index) => <li key={id} role="option" id={"alternative-" + index} aria-selected={highlight === index}>
-              <button className="quiet" type="button" onClick={() => chooseTool(id)}>{sentence}</button>
-            </li>)}
-          </ul>
-        </div>}
-      {!plan && plannerProgress && <p className="quiet-status" role="status">Downloading browser model · approximately 870 MB · {Math.round(plannerProgress.progress * 100)}%</p>}
-      {!plan && notice && <p role={notice.error ? "alert" : "status"}>{notice.text}</p>}
-      {!prompt && !now.result && <SentenceExamples preview={preview} choose={(example) => { preview(undefined); chooseExample(example); }} />}
     </section>
     </div>
-    <ToolPalette dialog={palette} onChoose={chooseTool} recents={recents} settings={settings} />
   </main>;
 }

@@ -1,5 +1,5 @@
 import { rankClause, splitPrompt } from "@/lib/intent";
-import { accepts, toolDetails, type Kind } from "@/lib/tools";
+import { accepts, toolDetails, type Kind, type ToolId } from "@/lib/tools";
 import { parsePlan, type Plan } from "@/lib/workflow";
 import type { ToolData } from "@/lib/runner";
 
@@ -29,6 +29,15 @@ export function needsRun(plan: Plan) {
 }
 
 export function inlineIntent(command: string) {
+  const text = /^(sha-?256|base64 encode|uppercase|lowercase|slugify)(?:\s+(?:of\s+)?|\s*:\s*)(\S[\s\S]*)$/i.exec(command);
+  if (text) {
+    const tools: Record<string, ToolId> = {
+      sha256: "sha256", "sha-256": "sha256", "base64 encode": "base64Encode",
+      uppercase: "textUppercase", lowercase: "textLowercase", slugify: "textSlug",
+    };
+    const tool = tools[text[1].toLowerCase()];
+    return { plan: parsePlan({ steps: [{ tool, options: {} }] }), text: text[2] };
+  }
   const units: Record<string, string> = { mile: "mi", miles: "mi", kilometer: "km", kilometers: "km",
     meter: "m", meters: "m", inch: "in", inches: "in", feet: "ft", yard: "yd", yards: "yd" };
   const length = /^(-?\d+(?:\.\d+)?)\s*(\w+)\s+(?:to|in)\s+(\w+)$/i.exec(command);

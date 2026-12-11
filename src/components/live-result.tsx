@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { ToolResult } from "@/lib/runner";
 import { parsePlan } from "@/lib/workflow";
 import { Comparison, FileThumbnail, MediaPreview, useFileUrl } from "./media-preview";
@@ -24,7 +24,7 @@ export function CopyResult({ value, large = false }: { value: string; large?: bo
 }
 
 export function TextOutput({ value }: { value: string }) {
-  return <div className="text-pane"><label>Result<textarea readOnly className="plain-text" aria-label="Text result"
+  return <div className="text-pane"><label><span>Result</span><textarea readOnly className="plain-text" aria-label="Text result"
     value={value} placeholder="Your result appears here" /></label>
     <div className="pane-meta"><TextCount value={value} />{value && <CopyResult value={value} />}</div></div>;
 }
@@ -60,18 +60,17 @@ function size(bytes: number) {
     (bytes >= 1e6 ? " MB" : bytes >= 1000 ? " KB" : " B");
 }
 
-export function FileResult({ result, inputs, comparisons, jev }: {
-  result: ToolResult; inputs: File[]; comparisons: File[]; jev: boolean;
+export function FileResult({ result, inputs, comparisons, controls, jev }: {
+  result?: Exclude<ToolResult, { kind: "text" }>; inputs: File[]; comparisons: File[]; controls?: ReactNode; jev: boolean;
 }) {
   const [index, setIndex] = useState(0);
   const [error, setError] = useState("");
   const [zipping, setZipping] = useState(false);
-  if (result.kind === "text") return null;
-  const images = comparisons.length ? comparisons : result.kind === "images" ? result.files : [];
+  const images = result && comparisons.length ? comparisons : result?.kind === "images" ? result.files : [];
   const selected = Math.min(index, images.length - 1);
   const original = inputs[selected]?.type.startsWith("image/") ? inputs[selected] : undefined;
   const before = inputs.reduce((sum, file) => sum + file.size, 0);
-  const after = result.files.reduce((sum, file) => sum + file.size, 0);
+  const after = result?.files.reduce((sum, file) => sum + file.size, 0) ?? 0;
   const delta = before ? Math.round((after - before) * 100 / before) : 0;
   async function zip(files: File[]) {
     setZipping(true);
@@ -88,19 +87,20 @@ export function FileResult({ result, inputs, comparisons, jev }: {
     } catch { setError("Couldn’t create the ZIP."); }
     finally { setZipping(false); }
   }
-  return <section aria-label="Result" className="file-result">
+  return <section aria-label={result ? "Result" : "File options"} className="file-result">
     {selected >= 0 && original && <Comparison key={selected} before={original} after={images[selected]} />}
     {selected >= 0 && !original && <ImageOutput file={images[selected]} />}
     {images.length > 1 && <div className="filmstrip" aria-label="Processed images">{images.map((file, i) =>
       <button key={i} type="button" aria-label={"Preview " + file.name} aria-pressed={selected === i} onClick={() => setIndex(i)}>
         <FileThumbnail file={file} /></button>)}</div>}
-    {(result.kind === "video" || result.kind === "audio") && result.files[0] &&
+    {(result?.kind === "video" || result?.kind === "audio") && result.files[0] &&
       <MediaPreview key={result.files[0].name + result.files[0].lastModified} file={result.files[0]} kind={result.kind} />}
-    <div className="result-actions"><small>{before ? size(before) + " → " : ""}{size(after)}{before ? " (" + (delta > 0 ? "+" : "") + delta + "%)" : ""}</small>
+    {controls}
+    {result && <div className="result-actions"><small>{before ? size(before) + " → " : ""}{size(after)}{before ? " (" + (delta > 0 ? "+" : "") + delta + "%)" : ""}</small>
       {result.files.length === 1 ? <Download file={result.files[0]} /> : result.files.length > 1 &&
         <button type="button" className="primary" aria-label="Download all (ZIP)" disabled={zipping}
-          onClick={() => void zip(result.files)}>{zipping ? "Creating ZIP…" : "Download ZIP"}</button>}</div>
-    <span className="sr-only">{jev ? "Files and results stayed on this device" : "Never left this device"}</span>
+          onClick={() => void zip(result.files)}>{zipping ? "Creating ZIP…" : "Download ZIP"}</button>}</div>}
+    {result && <span className="sr-only">{jev ? "Files and results stayed on this device" : "Never left this device"}</span>}
     {error && <p role="alert">{error}</p>}
   </section>;
 }

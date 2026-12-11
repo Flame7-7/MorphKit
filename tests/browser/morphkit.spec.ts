@@ -32,8 +32,18 @@ test.beforeEach(async ({ page }, info) => {
   }, info.title.includes("local LLM stub"));
 });
 
+async function openTools(page: Page) {
+  const editor = page.getByRole("textbox", { name: "Describe a task" });
+  await editor.focus();
+  await expect(editor).toHaveAttribute("autocapitalize", "off");
+  await expect(editor).toBeFocused();
+  await editor.press("Escape");
+  await editor.press("/");
+  await expect(page.getByRole("searchbox", { name: "Search tools" })).toBeFocused();
+}
+
 async function showDebug(page: Page) {
-  await page.getByRole("button", { name: /Browse .* tools/ }).click();
+  await openTools(page);
   await page.getByText("Local mode", { exact: true }).click();
   await page.getByLabel("Show planner source").check();
   await page.keyboard.press("Escape");
@@ -105,35 +115,29 @@ test("an old planner reply cannot reopen the image card after an edit", async ({
   await expect(page.locator(".morph-card")).toHaveAttribute("data-mode", "idle");
 });
 
-test("reduced motion disables the height transition and breathing glyph", async ({ page }) => {
+test("reduced motion disables the bar's height transition", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   const card = page.locator(".morph-card");
-  const glyph = card.locator("path");
-  const idle = await glyph.getAttribute("d");
   await expect(card).toHaveCSS("transition-duration", "0s");
-  await expect(card.locator("svg")).toHaveCSS("animation-name", "none");
   await page.getByRole("textbox", { name: "Describe a task" }).fill("uuid");
   await expect(card).toHaveAttribute("data-mode", "none");
-  await expect(glyph).not.toHaveAttribute("d", idle!);
 });
 
-test("examples preview on hover and keyboard focus before committing to a workflow", async ({ page }) => {
+test("the only idle object is a 56px Inter command row and the result stays inside it", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  const examples = page.getByRole("navigation", { name: "Example commands" });
+  const card = page.locator(".morph-card");
   const editor = page.getByRole("textbox", { name: "Describe a task" });
-  await examples.getByRole("button", { name: "Format JSON" }).hover();
-  await expect(page.locator(".idle-sentence")).toHaveText("Format JSON with 2 spaces");
-  await expect(editor).toBeEmpty();
-  await page.mouse.move(0, 0);
-  await expect(page.locator(".idle-sentence")).toHaveText("Resize photos to 800 px wide");
-  const emails = examples.getByRole("button", { name: "Extract emails" });
-  await emails.focus();
-  await expect(page.locator(".idle-sentence")).toHaveText("Extract emails from text");
-  await emails.press("Enter");
-  await expect(editor).toContainText("Extract emails");
-  await expect(page.getByLabel("Input text")).toBeVisible();
+  await expect(card).toHaveText("What do you want to do?");
+  await expect(page.locator(".command-row")).toHaveCSS("height", "56px");
+  await expect(editor).toHaveCSS("font-family", /^Inter/);
+  await expect(editor).toHaveCSS("font-size", "20px");
+  await expect(page.getByRole("button")).toHaveCount(0);
+  await editor.fill("sha256 of hello");
+  await expect(card.getByRole("button", { name: /^Copy result: 2cf24dba/ })).toBeVisible();
+  await expect(page.locator(".morph-card")).toHaveCount(1);
+  await expect(card.getByRole("button", { name: /^Run/ })).toHaveCount(0);
 });
 
 test("the local LLM stub handles language beyond the regex and marks its source", async ({ page }) => {
@@ -223,9 +227,8 @@ test("desktop command morphs into a working image pipeline and downloads a real 
 
 test("PDF and QR workspaces generate valid local files", async ({ page }) => {
   await page.goto("/");
-  const palette = page.getByRole("dialog", { name: "Tools" });
-  const tools = page.getByRole("button", { name: /^Browse \d+ tools$/ });
-  await tools.click();
+  const palette = page.getByRole("region", { name: "Tools", exact: true });
+  await openTools(page);
   await expect(palette).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(palette).toBeHidden();
@@ -238,7 +241,7 @@ test("PDF and QR workspaces generate valid local files", async ({ page }) => {
   await expect(qr).toBeVisible();
   expect(await qr.evaluate((image: HTMLImageElement) => image.decode().then(() => image.naturalWidth))).toBeGreaterThan(200);
 
-  await tools.click();
+  await openTools(page);
   await palette.getByRole("button", { name: "PDF", exact: true }).click();
   await palette.getByRole("button", { name: /Images to PDF/ }).click();
   await page.getByLabel("Select files").setInputFiles(await fixtureImage(page));
@@ -294,7 +297,7 @@ test("an image filter chain keeps rounded transparency inside the ZIP", async ({
 
 test("Jev without a key falls back without posting the command", async ({ page, request }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: /^Browse \d+ tools$/ }).click();
+  await openTools(page);
   await page.getByText("Local mode", { exact: true }).click();
   await page.getByRole("checkbox", { name: "Use TypeSafe Jev" }).check();
   await page.keyboard.press("Escape");
@@ -321,7 +324,7 @@ test("explicitly enabled and configured Jev receives only the command after loca
     await route.fulfill({ json: { source: "jev", plan: { steps: [{ tool: "jsonFormat", options: { indent: 4 } }] } } });
   });
   await page.goto("/");
-  await page.getByRole("button", { name: /^Browse \d+ tools$/ }).click();
+  await openTools(page);
   await page.getByText("Local mode", { exact: true }).click();
   await page.getByLabel("Show planner source").check();
   await page.getByRole("checkbox", { name: "Use TypeSafe Jev" }).check();
@@ -450,8 +453,7 @@ test("a narrow viewport can reload offline and run a workflow after an invalid i
   await page.waitForFunction(() => navigator.serviceWorker?.controller?.state === "activated");
   await context.setOffline(true);
   await page.reload();
-  await expect(page.getByRole("link", { name: "MorphKit" })).toBeVisible();
-  await page.getByRole("button", { name: "Format JSON", exact: true }).click();
+  await page.getByRole("textbox", { name: "Describe a task" }).fill("Format JSON");
   await page.getByLabel("Input text").fill("{invalid}");
   await expect(page.getByRole("region", { name: "Workflow", exact: true }).getByRole("alert")).toContainText("Enter valid JSON");
   await page.getByRole("textbox", { name: "Describe a task" }).fill("Format JSON, then Base64 encode");
@@ -466,31 +468,34 @@ test("at 360px the light theme, suggestions and tool palette work from the keybo
   await page.goto("/");
   const command = page.getByRole("textbox", { name: "Describe a task" });
   const suggestions = page.getByRole("listbox", { name: "Command suggestions" });
-  await expect(page.getByText("Resize photos to 800 px wide", { exact: true })).toBeVisible();
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(246, 244, 238)");
-  await expect(command).toHaveCSS("font-size", "32px");
+  await expect(page.getByText("What do you want to do?", { exact: true })).toBeVisible();
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(247, 247, 245)");
+  await expect(command).toHaveCSS("font-size", "20px");
   expect(await page.evaluate(() => getComputedStyle(document.body, "::before").animationName)).toBe("none");
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(800);
 
   await command.fill("pixlate");
   await expect(suggestions.getByRole("option", { name: /Pixelate image/ })).toBeVisible();
+  const selected = suggestions.getByRole("option", { selected: true });
+  await expect(selected).toContainText("Pixelate image");
+  await command.press("ArrowDown");
+  await expect(selected).not.toContainText("Pixelate image");
+  await command.press("ArrowUp");
+  await expect(selected).toContainText("Pixelate image");
   expect(await suggestions.getByRole("option").count()).toBeLessThanOrEqual(6);
   await command.press("Escape");
   await expect(suggestions).toBeHidden();
-  await expect(command).toHaveText("pixlate");
+  await expect(command).toBeEmpty();
   await command.fill("pixlate image");
-  await command.press("ArrowDown");
   await expect(suggestions.getByRole("option", { selected: true })).toContainText("Pixelate");
   await command.press("Enter");
   await expect(command).toBeFocused();
   await expect(command).toContainText("Pixelate");
   await expect(page.getByRole("heading", { level: 1 })).toBeHidden();
 
-  await command.press("Shift+Tab");
-  await expect(page.getByRole("button", { name: /Browse .* tools/ })).toBeFocused();
-  await page.keyboard.press("/");
-  const palette = page.getByRole("dialog", { name: "Tools" });
+  await openTools(page);
+  const palette = page.getByRole("region", { name: "Tools", exact: true });
   const search = palette.getByRole("searchbox");
   await expect(search).toBeFocused();
   await search.fill("CSV");
@@ -505,7 +510,7 @@ test("at 360px the light theme, suggestions and tool palette work from the keybo
 test("image results offer a draggable comparison and a ZIP of all transformed files", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/");
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(16, 16, 16)");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(14, 14, 14)");
   await page.getByRole("textbox", { name: "Describe a task" }).fill("Invert colors");
   const original = await fixtureImage(page);
   await page.getByLabel("Select files").setInputFiles([original, { ...original, name: "other.png" }]);
@@ -546,9 +551,8 @@ test("dedicated pages publish metadata and accept a pasted text pair", async ({ 
 
 test("a favorite remains pinned and recently opened tools survive a reload", async ({ page }) => {
   await page.goto("/");
-  const browse = page.getByRole("button", { name: /^Browse \d+ tools$/ });
-  const palette = page.getByRole("dialog", { name: "Tools" });
-  await browse.click();
+  const palette = page.getByRole("region", { name: "Tools", exact: true });
+  await openTools(page);
   const search = palette.getByRole("searchbox");
   await search.fill("CSV to JSON");
   const csv = palette.getByRole("listitem").filter({ hasText: "CSV to JSON" });
@@ -556,7 +560,7 @@ test("a favorite remains pinned and recently opened tools survive a reload", asy
   await search.fill("Pixelate image");
   await palette.getByRole("button", { name: "Pixelate image", exact: true }).click();
   await page.reload();
-  await browse.click();
+  await openTools(page);
   await expect(palette.getByRole("region", { name: "Favorites" }).getByRole("button", { name: "CSV to JSON" })).toBeVisible();
   await expect(palette.getByRole("region", { name: "Recent tools" }).getByRole("button", { name: "Pixelate image" })).toBeVisible();
 });
@@ -613,6 +617,7 @@ test("resize parameters are inline, scrubbable, editable and applied on Enter", 
   await editor.fill("Resize photos to 80 px wide, then convert to WebP");
   const width = page.getByRole("button", { name: "Width in pixels" });
   await expect(width).toHaveText("80 px");
+  await width.hover();
   const rect = await width.boundingBox();
   if (!rect) throw new Error("The inline width token has no bounds.");
   const x = rect.x + rect.width / 2;
@@ -648,7 +653,7 @@ test("dropping a photo outside the editor proposes a sentence and fills its slot
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   const fixture = await fixtureImage(page);
-  await page.locator(".sentence-header").evaluate((target, encoded) => {
+  await page.locator(".workbench").evaluate((target, encoded) => {
     const transfer = new DataTransfer();
     transfer.items.add(new File([Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0))],
       "dropped.png", { type: "image/png" }));
@@ -688,7 +693,7 @@ test("IME composition can replace a selection and continue typing", async ({ pag
   await page.goto("/");
   const editor = page.getByRole("textbox", { name: "Describe a task" });
   await editor.click();
-  await expect(editor).toHaveAttribute("aria-placeholder", "Describe a task");
+  await expect(editor).toHaveAttribute("aria-placeholder", "What do you want to do?");
   await expect(editor).toBeFocused();
   await editor.fill("Format JSON with 2 spaces");
   await expect(page.getByRole("button", { name: "Spaces per indent" })).toBeVisible();

@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
 import { categories, toolDetails, toolIds, type Category, type ToolId } from "@/lib/tools";
 import { readToolList, writeToolList } from "./tool-history";
 
 const filters = ["All tools", ...categories] as const;
 type Filter = Category | "All tools";
 
-export function ToolPalette({ dialog, onChoose, recents, settings }: {
-  dialog: RefObject<HTMLDialogElement | null>;
+export function ToolPalette({ onClose, onChoose, recents, settings }: {
+  onClose: () => void;
   onChoose: (id: ToolId) => void;
   recents: ToolId[];
   settings: ReactNode;
@@ -42,7 +42,7 @@ export function ToolPalette({ dialog, onChoose, recents, settings }: {
             aria-pressed={starred} onClick={() => {
               setFavorites((previous) => starred ? previous.filter((item) => item !== id) : [...previous, id]);
               requestAnimationFrame(() => {
-                if (dialog.current?.open) document.getElementById(titleId)?.parentElement?.querySelector<HTMLButtonElement>(".palette-favorite")?.focus();
+                document.getElementById(titleId)?.parentElement?.querySelector<HTMLButtonElement>(".palette-favorite")?.focus();
               });
             }}>
             {starred ? "Saved" : "Save"}
@@ -52,8 +52,9 @@ export function ToolPalette({ dialog, onChoose, recents, settings }: {
     </section>;
   }
 
-  function navigate(event: KeyboardEvent<HTMLDialogElement>) {
+  function navigate(event: KeyboardEvent<HTMLElement>) {
     if (!(event.target instanceof HTMLElement) || event.altKey || event.ctrlKey || event.metaKey || event.nativeEvent.isComposing) return;
+    if (event.key === "Escape") { event.preventDefault(); onClose(); return; }
     const direction = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1;
     if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && event.target.closest(".palette-filters")) {
       const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>(".palette-filters button"));
@@ -62,24 +63,19 @@ export function ToolPalette({ dialog, onChoose, recents, settings }: {
       setFilter(filters[index]);
       tabs[index].focus();
     }
-    if ((event.key === "ArrowDown" || event.key === "ArrowUp") &&
+    if ((event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Enter" && event.target.matches(".palette-search")) &&
       event.target.closest(".palette-search, .palette-filters, .palette-tool")) {
       const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>(".palette-tool"));
       if (!buttons.length) return;
       event.preventDefault();
+      if (event.key === "Enter") { if (event.target.matches(".palette-search")) buttons[0].click(); return; }
       const current = buttons.findIndex((button) => button === event.target);
       buttons[current < 0 ? (direction > 0 ? 0 : buttons.length - 1) :
         (current + direction + buttons.length) % buttons.length].focus();
     }
   }
 
-  return <dialog className="tool-palette" aria-labelledby="palette-title" ref={dialog} onKeyDown={navigate} onClose={() => {
-    setFilter("All tools"); setSearch("");
-  }}>
-    <div className="palette-heading">
-      <h2 id="palette-title">Tools</h2>
-      <button type="button" onClick={() => dialog.current?.close()} aria-label="Close tools">Close</button>
-    </div>
+  return <section className="tool-palette" aria-label="Tools" onKeyDown={navigate}>
     <input type="search" className="palette-search" autoFocus placeholder="Search tools" aria-label="Search tools"
       value={search} onChange={(event) => setSearch(event.target.value)} />
     <nav className="palette-filters" aria-label="Tool categories">
@@ -94,5 +90,5 @@ export function ToolPalette({ dialog, onChoose, recents, settings }: {
       {pinned && group("Favorites", favorites)}
       {categories.map((category) => group(category, listed.filter((id) => toolDetails(id).category === category)))}
     </div>
-  </dialog>;
+  </section>;
 }

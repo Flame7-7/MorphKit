@@ -3,7 +3,7 @@
 import { useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import type { Plan, Source } from "@/lib/workflow";
 import type { SentenceNode } from "./sentence-model";
-import { IdleSentence } from "./sentence-chrome";
+import { commandPlaceholder, IdleSentence } from "./sentence-chrome";
 
 type Selection = [anchor: number, focus: number];
 export type SentenceSnapshot = { plan: Plan; source: Source };
@@ -249,9 +249,9 @@ export function SentenceEditor({ editor, text, nodes, idle, maxLength, disabled,
   });
 
   return <div className="editor-frame">
-    {!text && !engaged && idle && <IdleSentence value={idle} />}
+    {!text && <IdleSentence value={engaged ? commandPlaceholder : idle ?? commandPlaceholder} /> }
     <div className="sentence-editor" ref={editor} role="textbox" aria-label="Describe a task"
-      aria-multiline="false" aria-placeholder="Describe a task" aria-readonly={disabled || undefined}
+      aria-multiline="false" aria-placeholder={commandPlaceholder} aria-readonly={disabled || undefined}
       aria-controls={activeDescendant ? "command-suggestions" : undefined} aria-activedescendant={activeDescendant}
       contentEditable={!disabled} suppressContentEditableWarning spellCheck={false} autoCapitalize="off" enterKeyHint="go"
       onFocus={(event) => { if (event.target === editor.current) setEngaged(true); }}

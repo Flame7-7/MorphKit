@@ -6,13 +6,13 @@ MorphKit is a browser-based toolbox with 368 tools for images, PDFs, media, text
 
 The command starts as a single field. As you type, the same card expands with controls for the recognized tool. Image edits and text transformations run locally as you make changes. PDF, media and model-powered tools show a **Run** button. Drop files anywhere to attach them or see compatible tools.
 
-Hover over an example or focus it with Tab to preview its command. Click the example or press Enter while it has focus to start editing it.
+Type a tool name or a task into the command bar. When a list of matches appears, use the arrow keys and Enter to pick one.
 
 1. Type `Resize photos to 800 px, then convert to WebP`. Drag the width left or right, click it to type a value, or focus it and use the arrow keys. Select the conversion step to change the output format.
 2. Drop files anywhere on the page or use the file picker in the card. Dropping a photo or PDF into an empty editor offers compatible tools.
 3. Compare image results with the before-and-after slider, download files, or copy text. Press **Enter** to submit a heavy command or copy a live text result. Press **Esc** to reset the card.
 
-Use **/** to browse and search the tool catalogue. Selecting a tool inserts its starter sentence. **Ctrl+K** or **⌘K** focuses the editor. **Tab** moves between inline controls, and **Escape** exits a token edit.
+With the command bar empty, press **/** to search the catalogue or open privacy and planner settings. **Ctrl+K** or **⌘K** focuses the editor. **Tab** moves between controls and **Escape** clears the command.
 
 | Try this command | What it does |
 | --- | --- |
@@ -66,7 +66,7 @@ Create up to six compatible steps. In a two-input tool, paste both values with a
 
 - Each tool exports metadata and a runner from one file under `src/tools`. A generated registry lets the command interface read tool metadata and load implementations when needed.
 - The editor turns matches into text, parameter tokens, file slots, and step separators. It preserves the underlying sentence as you edit and validates token changes against the tool registry.
-- The scoring parser can show a preview while browser AI starts. It ranks tool aliases and patterns using the input type and the output of the prior step. Ambiguous commands offer alternatives below the sentence.
+- The scoring parser ranks tool aliases and patterns using the input type and the output of the prior step. The command bar can suggest matches while you type and opens a tool when the command resolves.
 - On submission, the planner can use the local WebGPU model, then TypeSafe Jev when explicitly enabled, then the scoring parser. The local model gets a shortlist of permitted tools and one repair attempt. Zod validates tool options and compatibility before the runner executes a plan. [WebLLM API reference](https://webllm.mlc.ai/docs/user/api_reference.html).
 - The runner processes tool input, files, and results on the device. Browser AI downloads about 870 MB of model weights on first use and caches them in IndexedDB. The seven Local AI tools share that model. MODNet handles background removal locally. [Quantized model manifest](https://huggingface.co/mlc-ai/Qwen2.5-1.5B-Instruct-q4f16_1-MLC/blob/main/tensor-cache.json).
 
@@ -111,7 +111,7 @@ MorphKit is MIT-licensed. ShapeShift inspired the command interface, and JellyKi
 | js-yaml 5.5.0, fast-xml-parser 5.12.1, Marked 18.4.0 | MIT. [js-yaml](https://github.com/nodeca/js-yaml) · [fast-xml-parser](https://github.com/NaturalIntelligence/fast-xml-parser) · [Marked](https://github.com/markedjs/marked) |
 | Prettier 3.10.2, noble-hashes 2.0.1, gifenc 1.0.3 | MIT. [Prettier](https://github.com/prettier/prettier) · [noble-hashes](https://github.com/paulmillr/noble-hashes) · [gifenc](https://github.com/mattdesl/gifenc) |
 | Terser 5.44.1 | BSD-2-Clause. [Terser](https://github.com/terser/terser) |
-| Instrument Serif and JetBrains Mono Variable | SIL OFL 1.1, self-hosted through Fontsource. [Instrument Serif](https://fontsource.org/fonts/instrument-serif) · [JetBrains Mono](https://fontsource.org/fonts/jetbrains-mono) |
+| Inter and JetBrains Mono Variable | SIL OFL 1.1, self-hosted through Fontsource. [Inter](https://fontsource.org/fonts/inter) · [JetBrains Mono](https://fontsource.org/fonts/jetbrains-mono) |
 | ffmpeg.wasm | MIT JavaScript wrapper. Its single-thread core incorporates FFmpeg and codec libraries under separate licenses, including GPL components. [Wrapper and build sources](https://github.com/ffmpegwasm/ffmpeg.wasm) · [FFmpeg licensing](https://ffmpeg.org/legal.html) |
 
 The bundled portrait used in browser tests is a MorphKit asset. Additional dependency notices are distributed with the relevant packages.
