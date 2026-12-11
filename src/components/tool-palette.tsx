@@ -37,7 +37,9 @@ export function ToolPalette({ onClose, onChoose, recents, settings }: {
         const starred = favorites.includes(id);
         const titleId = "palette-" + id;
         return <li key={id}>
-          <button type="button" className="palette-tool" id={titleId} onClick={() => onChoose(id)}>{tool.title}</button>
+          <button type="button" className="palette-tool" id={titleId} onClick={() => onChoose(id)}>
+            {tool.title}{tool.beta && <> <small>Beta</small></>}
+          </button>
           <button type="button" className="link-button palette-favorite" aria-label="Favorite" aria-describedby={titleId}
             aria-pressed={starred} onClick={() => {
               setFavorites((previous) => starred ? previous.filter((item) => item !== id) : [...previous, id]);

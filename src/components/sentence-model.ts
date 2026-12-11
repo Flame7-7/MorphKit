@@ -151,6 +151,7 @@ const formatLabels: ReadonlyMap<string, string> = new Map([
   ["avif", "AVIF"], ["bmp", "BMP"], ["ico", "ICO"], ["mp4", "MP4"], ["mp3", "MP3"],
   ["wav", "WAV"], ["flac", "FLAC"], ["ogg", "OGG"], ["pdf", "PDF"], ["csv", "CSV"],
   ["json", "JSON"], ["xml", "XML"], ["yaml", "YAML"], ["tsv", "TSV"],
+  ["code128", "Code 128"], ["ean13", "EAN-13"],
 ]);
 
 export function optionLabel(value: string) {

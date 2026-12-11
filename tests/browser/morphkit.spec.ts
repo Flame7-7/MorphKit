@@ -245,6 +245,91 @@ test("the command card changes from image controls to a text tool in place", asy
   expect(await shell!.evaluate((element) => element.isConnected)).toBe(true);
 });
 
+test("barcode generates local Code 128 and EAN-13 PNGs and rejects an invalid check digit", async ({ page }) => {
+  await page.goto("/t/barcode");
+  const input = page.getByRole("textbox", { name: "Input text" });
+  await input.fill("Local-128");
+  const code = page.getByRole("link", { name: "Download code128.png" });
+  await expect(code).toBeVisible();
+  const image = page.getByRole("img", { name: "code128.png" });
+  expect(await image.evaluate(async (node: HTMLImageElement) => {
+    await node.decode();
+    const canvas = new OffscreenCanvas(node.naturalWidth, node.naturalHeight);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("No canvas");
+    ctx.drawImage(node, 0, 0);
+    const pixels = ctx.getImageData(0, 36, canvas.width, 1).data;
+    return pixels.filter((byte, index) => index % 4 === 0 && byte === 0).length;
+  })).toBeGreaterThan(20);
+  await page.getByRole("group", { name: "Format", exact: true }).getByRole("button", { name: "EAN-13" }).click();
+  await input.fill("4006381333932");
+  await expect(page.getByRole("alert").filter({ hasText: "check digit is invalid" })).toBeVisible();
+  await input.fill("4006381333931");
+  await expect(page.getByRole("link", { name: "Download ean13.png" })).toBeVisible();
+});
+
+test("AVIF is offered only when the actual browser canvas can export it", async ({ page }) => {
+  await page.goto("/t/imageConvert");
+  await page.getByRole("textbox", { name: "Describe a task" }).focus();
+  const group = page.getByRole("group", { name: "Format", exact: true });
+  await expect(group.getByRole("button", { name: "PNG", exact: true })).toBeVisible();
+  const supported = await page.evaluate(async () => {
+    if (typeof OffscreenCanvas === "undefined") return document.createElement("canvas").toDataURL("image/avif").startsWith("data:image/avif");
+    const canvas = new OffscreenCanvas(1, 1);
+    if (!canvas.getContext("2d")) return false;
+    const blob = await canvas.convertToBlob({ type: "image/avif" }).catch(() => undefined);
+    return blob?.type === "image/avif";
+  });
+  const avif = group.getByRole("button", { name: "AVIF", exact: true });
+  if (supported) {
+    await avif.click();
+    await page.getByLabel("Select files").setInputFiles(await fixtureImage(page));
+    await expect(page.getByRole("link", { name: "Download source.avif" })).toBeVisible();
+  } else await expect(avif).toHaveCount(0);
+});
+
+test("PDF redaction rasterizes the matched page and keeps unaffected text selectable", async ({ page }) => {
+  const pdf = await PDFDocument.create();
+  pdf.addPage([260, 150]).drawText("secret phrase", { x: 26, y: 88, size: 20 });
+  pdf.addPage([260, 150]).drawText("keep this text", { x: 26, y: 88, size: 20 });
+  await page.goto("/t/pdfRedactText");
+  await page.getByRole("textbox", { name: "Describe a task" }).focus();
+  await expect(page.getByText(/Affected pages are rasterized/)).toBeVisible();
+  await page.getByRole("button", { name: "Text to redact", exact: true }).click();
+  const target = page.getByRole("textbox", { name: "Text to redact", exact: true });
+  await target.fill("secret phrase");
+  await target.press("Enter");
+  await page.getByLabel("Select files").setInputFiles({
+    name: "example.pdf", mimeType: "application/pdf", buffer: Buffer.from(await pdf.save()),
+  });
+  await page.getByRole("button", { name: "Run tool" }).click();
+  const link = page.getByRole("link", { name: "Download example-redacted.pdf" });
+  await expect(link).toBeVisible();
+  const result = await link.evaluate(async (anchor: HTMLAnchorElement) => {
+    const moduleUrl = new URL("/runtime/pdf/pdf.min.mjs", location.href).href;
+    const viewer = await import(moduleUrl) as typeof import("pdfjs-dist");
+    viewer.GlobalWorkerOptions.workerSrc = "/runtime/pdf/pdf.worker.min.mjs";
+    const data = new Uint8Array(await (await fetch(anchor.href)).arrayBuffer());
+    const opened = viewer.getDocument({ data, isEvalSupported: false, standardFontDataUrl: "/runtime/pdf/standard_fonts/" });
+    try {
+      const pdf = await opened.promise;
+      const first = await pdf.getPage(1);
+      const second = await pdf.getPage(2);
+      const view = first.getViewport({ scale: 1 });
+      const canvas = document.createElement("canvas");
+      canvas.width = view.width;
+      canvas.height = view.height;
+      await first.render({ canvas, viewport: view }).promise;
+      return {
+        removed: (await first.getTextContent()).items.length,
+        retained: (await second.getTextContent()).items.map((item) => "str" in item ? item.str : "").join(""),
+        mask: [...(canvas.getContext("2d")?.getImageData(42, 58, 1, 1).data ?? [])],
+      };
+    } finally { await opened.destroy(); }
+  });
+  expect(result).toEqual({ removed: 0, retained: "keep this text", mask: [0, 0, 0, 255] });
+});
+
 async function fixtureImage(page: Page) {
   const encoded = await page.evaluate(() => {
     const canvas = document.createElement("canvas");

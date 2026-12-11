@@ -61,6 +61,7 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
   const lastUsedTool = useRef<{ id: ToolId; revision: number } | undefined>(undefined);
   const [expandedText, setExpandedText] = useState(false);
   const [fileChoices, setFileChoices] = useState<ToolId[]>([]);
+  const [avifExport, setAvifExport] = useState(false);
   const adjusted = useRef(new Map<string, string | number>());
   const revision = useRef(0);
   const timing = useRef({ stamp: 0, intervals: [] as number[], delay: 250 });
@@ -498,7 +499,19 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
   </details>;
 
   const step = plan?.steps[activeStep] ? activeStep : 0;
-  const fields = plan ? Object.entries(toolDetails(plan.steps[step].tool).fields) : [];
+  const stepId = plan?.steps[step].tool;
+  const stepTool = stepId && toolDetails(stepId);
+  useEffect(() => {
+    if (stepId !== "imageConvert") return;
+    let stale = false;
+    const canvas = typeof OffscreenCanvas !== "undefined" ? new OffscreenCanvas(1, 1) : document.createElement("canvas");
+    if (!canvas.getContext("2d")) return;
+    const encoded = "convertToBlob" in canvas ? canvas.convertToBlob({ type: "image/avif" })
+      : new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/avif"));
+    void encoded.then((blob) => { if (!stale) setAvifExport(blob?.type === "image/avif"); }).catch(() => undefined);
+    return () => { stale = true; };
+  }, [stepId]);
+  const fields = stepTool ? Object.entries(stepTool.fields) : [];
   const toolOptions = plan && mode !== "calculator" && fields.length > 0 && (<div className="tool-options">
     {fields.map(([name, field]) => {
       const token = nodes.find((node): node is FieldToken => node.type === "field" && node.name === name && node.step === step)
@@ -506,7 +519,7 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
           start: prompt.length, end: prompt.length, step };
       return <div key={name} className="tool-option"><small>{field.label}</small>
         {field.type === "select" && field.values.length <= 6 ? <div className="segments" role="group" aria-label={field.label}>
-          {field.values.map((value) => <button type="button" key={value} aria-pressed={(token.value ?? field.default) === value}
+          {field.values.filter((value) => value !== "avif" || avifExport).map((value) => <button type="button" key={value} aria-pressed={(token.value ?? field.default) === value}
             disabled={busy} onClick={() => updateField(token, value)}>{optionLabel(value)}</button>)}</div>
           : <SentenceToken token={{ ...token, value: token.value ?? (field.type === "number" && field.optional ? undefined : field.default) }}
             disabled={busy} onValue={(value) => updateField(token, value)} />}</div>;
@@ -556,6 +569,8 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
               {fileLabel(fileKind, files)}</button> : null} />
         </div>
         {!browse && plan && first && <section className="sentence-controls" aria-label="Workflow">
+          {(stepTool && stepTool.beta || stepId === "imageUpscale2x") && <p className="quiet-status">
+            {stepTool && stepTool.beta && <strong>Beta · </strong>}{stepTool && stepTool.description}</p>}
           {(now.running || plannerProgress) && <div className="top-progress" aria-hidden="true"><span style={{
             transform: "scaleX(" + (plannerProgress?.progress ?? (now.progress + (now.toolProgress?.progress ?? .15)) / plan.steps.length) + ")",
           }} /></div>}

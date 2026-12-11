@@ -38,7 +38,7 @@ export const parseOptions = {
   },
   imageConvert(clause: string): Options {
     const options: Options = {};
-    const match = /\b(?:to|as)\s+(?:a\s+)?(png|jpe?g|webp)\b/i.exec(clause) ?? /\b(png|jpe?g|webp)\s*$/i.exec(clause);
+    const match = /\b(?:to|as)\s+(?:a\s+)?(png|jpe?g|webp|avif)\b/i.exec(clause) ?? /\b(png|jpe?g|webp|avif)\s*$/i.exec(clause);
     if (match) options.format = match[1].toLowerCase().replace("jpg", "jpeg");
     return options;
   },

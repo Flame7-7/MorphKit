@@ -4,7 +4,7 @@ export const metadata = defineTool({
   id: "imageUpscale2x",
   category: "Images",
   title: "Upscale image 2x",
-  description: "Double both dimensions with browser resampling.",
+  description: "Double both dimensions with resampling. No AI is used.",
   aliases: ["Double the image dimensions","Enlarge photo twofold"],
   keywords: ["upscale","image"],
   input: "images",

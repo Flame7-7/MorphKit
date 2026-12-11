@@ -32,6 +32,7 @@ export type ToolMetadata = {
   context?: RegExp;
   parseOptions?: (clause: string) => Options;
   execution?: "page";
+  beta?: boolean;
   examples: readonly Example[];
 };
 
