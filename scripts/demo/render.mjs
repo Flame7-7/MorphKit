@@ -77,10 +77,10 @@ async function probe(path, width, { min, max }) {
   return { width, height: video.height, fps: video.avg_frame_rate, video: video.codec_name, format: video.pix_fmt, audio: audio.codec_name, fastStart, bytes, duration };
 }
 
-export async function publish(output, temp, { wide, square, repeat, dark, site, slow }) {
+export async function publish(output, temp, { wide, square, repeat, dark, site, extended, showcase }) {
   const widePath = resolve(temp, "wide.mp4");
   const squarePath = resolve(temp, "square.mp4");
-  const duration = slow ? { min: 40, max: 45 } : { min: 28, max: 32 };
+  const duration = extended ? { min: 40, max: 45 } : { min: 28, max: 32 };
   const probes = { wide: await probe(widePath, 1920, duration), square: await probe(squarePath, 1080, duration) };
   let deviations;
   if (repeat) {
@@ -90,7 +90,7 @@ export async function publish(output, temp, { wide, square, repeat, dark, site, 
   }
   const prefix = ["-hide_banner", "-loglevel", "error", "-y"];
   let gifStats;
-  if (!slow) {
+  if (!extended) {
     const gif = resolve(temp, "demo.gif");
     await run(ffmpeg, [...prefix, "-i", widePath,
       "-filter_complex", "[0:v]fps=12,scale=720:-2:flags=lanczos,split[a][b];[a]palettegen=max_colors=96:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle",
@@ -107,12 +107,14 @@ export async function publish(output, temp, { wide, square, repeat, dark, site, 
     await run(ffmpeg, [...prefix, "-ss", String(time), "-i", input, "-frames:v", "1", "-threads", "1", file]);
   }
   await frame(widePath, wide.resultFrame, resolve(output, "thumbnail.png"));
-  for (const time of (slow ? [1, 8, 14, 20, 27, 35, 41] : [1, 8, 14, 20, 25, 29])) {
+  const timestamps = showcase ? [1, 5, 10, 17, 24, 29, 32, 37, 41] : extended
+    ? [1, 8, 14, 20, 27, 35, 41] : [1, 8, 14, 20, 25, 29];
+  for (const time of timestamps) {
     const name = String(time).padStart(2, "0") + "s.png";
     await frame(widePath, time, resolve(qa, name));
     await frame(squarePath, time, resolve(qa, "square-" + name));
   }
-  await copyFile(widePath, resolve(output, slow ? "demo.mp4" : "demo-30s.mp4"));
+  await copyFile(widePath, resolve(output, extended ? "demo.mp4" : "demo-30s.mp4"));
   await copyFile(squarePath, resolve(output, "demo-square.mp4"));
   const cues = wide.captions.filter(({ text }) => text);
   const srt = cues.map(({ text, time }, i) => {

@@ -4,9 +4,9 @@ AI file toolbox that runs entirely in your browser. No uploads, no API keys.
 
 Type a sentence to build a workflow across 368 tools for images, PDFs, media, text, developer tasks, and calculations.
 
-[Watch the 44-second walkthrough](docs/launch/slow/demo.mp4) to see the full command typed into the bar and the photo processed offline. [Square walkthrough](docs/launch/slow/demo-square.mp4) · [Captions](docs/launch/slow/captions.srt) · [30-second cut](docs/launch/demo-30s.mp4) · [GIF preview](docs/launch/demo.gif)
+[Watch four live commands in 43 seconds](docs/launch/showcase/demo.mp4) to see MorphKit process a photo offline, convert units, generate a UUID, and format JSON. [Square cut](docs/launch/showcase/demo-square.mp4) · [Captions](docs/launch/showcase/captions.srt) · [Single-workflow walkthrough](docs/launch/slow/demo.mp4) · [GIF preview](docs/launch/demo.gif)
 
-[![MorphKit shows the original portrait and the cutout side by side](docs/launch/slow/thumbnail.png)](docs/launch/slow/demo.mp4)
+[![MorphKit shows the original portrait and the cutout side by side](docs/launch/showcase/thumbnail.png)](docs/launch/showcase/demo.mp4)
 
 ![MorphKit desktop workspace showing the before and after of a photo workflow](docs/morphkit-desktop.png)
 

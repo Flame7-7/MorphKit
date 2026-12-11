@@ -10,8 +10,10 @@ import { camera, wait } from "./camera.mjs";
 import { encode, publish } from "./render.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const slow = process.argv.includes("--slow");
-const output = resolve(root, slow ? "docs/launch/slow" : "docs/launch");
+const showcase = process.argv.includes("--showcase");
+const slow = !showcase && process.argv.includes("--slow");
+const extended = slow || showcase;
+const output = resolve(root, showcase ? "docs/launch/showcase" : slow ? "docs/launch/slow" : "docs/launch");
 const workDirectory = resolve(root, "test-results/launch");
 await mkdir(workDirectory, { recursive: true });
 const temp = await mkdtemp(resolve(workDirectory, "take-"));
@@ -77,13 +79,13 @@ async function observeSearch(context) {
 }
 
 const portrait = [{ name: "portrait.png", type: "image/webp", bytes: photo.toString("base64"), toPng: true }];
-const pdfs = slow ? [] : await Promise.all([samplePdf(1), samplePdf(2)]);
+const pdfs = extended ? [] : await Promise.all([samplePdf(1), samplePdf(2)]);
 
-function typingDelays() {
+function typingDelays(minimum, spread) {
   let seed = 1579;
   return () => {
     seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
-    return slow ? 145 + seed % 61 : 45 + seed % 46;
+    return minimum + seed % spread;
   };
 }
 
@@ -133,17 +135,17 @@ async function take(browser, origin, name, square) {
     await command(page).focus();
     await expect(command(page)).toHaveAttribute("autocapitalize", "off");
     await expect(page.locator("body")).toHaveAttribute("data-launch-search", "ready", { timeout: 45_000 });
-    const c = await camera(page, square, slow);
+    const c = await camera(page, square, extended);
     const caption = async (text) => { await c.caption(text); captions.push({ text, time: now() }); };
     cameraStart = now();
     await caption(slow ? "Start with a sentence." : "Every file tool. One command bar.");
-    await wait(slow ? 1850 : 2600);
-    if (slow) {
+    await wait(showcase ? 1300 : slow ? 1850 : 2600);
+    if (extended) {
       const box = await command(page).boundingBox();
-      await c.move(box.x + 19, box.y + box.height / 2, 850);
+      await c.move(box.x + 19, box.y + (showcase ? box.height + 8 : box.height / 2), showcase ? 420 : 850);
     }
     const typingStart = now();
-    const delay = typingDelays();
+    const delay = slow ? typingDelays(145, 61) : showcase ? typingDelays(65, 37) : typingDelays(45, 46);
     for (const character of feature) {
       await page.keyboard.insertText(character);
       await wait(delay() + (character === "," ? (slow ? 340 : 120) : 0));
@@ -169,7 +171,7 @@ async function take(browser, origin, name, square) {
     await expect(page.locator(".pipeline li").first()).toContainText(/Running|Done/);
     const bgStart = now();
     const bg = page.locator(".pipeline li").first();
-    if (!slow && !(await bg.innerText()).includes("Done")) {
+    if (!extended && !(await bg.innerText()).includes("Done")) {
       await page.locator("#launch-speed").evaluate((label) => { label.hidden = false; });
     }
     await expect(bg).toContainText(/Done|Failed/, { timeout: 90_000 });
@@ -212,9 +214,9 @@ async function take(browser, origin, name, square) {
     if (!receipt.includes(downloadSize + " KB") || (afterBytes < 0 && !receipt.includes(afterBytes + "%"))) {
       throw new Error("Result receipt does not agree with the downloaded ZIP.");
     }
-    const accelerated = !slow && bgEnd - bgStart > 400;
-    if (slow) {
-      await wait(Math.max(450, cameraStart + 39_600 - now()));
+    const accelerated = !extended && bgEnd - bgStart > 400;
+    if (extended) {
+      await wait(Math.max(450, cameraStart + (showcase ? 26_400 : 39_600) - now()));
       clip(cameraStart, now());
     } else {
       clip(cameraStart, bgStart);
@@ -225,14 +227,25 @@ async function take(browser, origin, name, square) {
     const timeline = { backgroundStart: (bgStart - cameraStart) / 1000, typingStart: (typingStart - cameraStart) / 1000,
       typingEnd: (typingEnd - cameraStart) / 1000, ...(!slow && { montageStart: seconds() }), run: realTimes, receipt, inputBytes, zipBytes, entries };
 
-    async function montage(label, phrase, action, ready) {
+    async function montage(label, phrase, action, ready, hold) {
       await command(page).press("Escape");
       await expect(command(page)).toHaveText("");
       const start = now();
       await caption(label);
-      await command(page).fill(phrase);
+      if (showcase) {
+        const delay = typingDelays(82, 41);
+        for (const character of phrase) {
+          await page.keyboard.insertText(character);
+          await wait(delay());
+        }
+      } else await command(page).fill(phrase);
       if (action) await action();
       await expect(ready).toBeVisible({ timeout: 15_000 });
+      if (showcase) {
+        await wait(Math.max(1350, hold - (now() - start)));
+        clip(start, now());
+        return;
+      }
       // Tight cuts remove setup latency, while retaining genuine interactions and results at normal speed.
       const readyTime = now();
       const inPoint = Math.max(start, readyTime - 460);
@@ -240,17 +253,21 @@ async function take(browser, origin, name, square) {
       clip(inPoint, now());
     }
     if (!slow) {
-      await montage("Unit conversion", "5 km to miles", undefined, page.getByRole("button", { name: /Copy result: 3\.10/ }));
-      await montage("UUID generator", "uuid", undefined, page.getByRole("button", { name: /^Copy result: [0-9a-f-]{36}$/ }));
+      await montage("Convert units", "5 km to miles", undefined, page.getByRole("button", { name: /Copy result: 3\.10/ }), 3900);
+      await montage("Generate a UUID", "uuid", undefined, page.getByRole("button", { name: /^Copy result: [0-9a-f-]{36}$/ }), 3300);
       await montage("JSON formatter", "format json", async () => {
         const input = page.getByRole("textbox", { name: "Input text" });
         await input.focus();
-        await page.evaluate(() => navigator.clipboard.writeText('{ "project":"MorphKit", "local":true, "steps":[4,2,1] }'));
+        await page.evaluate((text) => navigator.clipboard.writeText(text), showcase
+          ? '{ "project" : "MorphKit","local":true}'
+          : '{ "project":"MorphKit", "local":true, "steps":[4,2,1] }');
         await page.keyboard.press("Control+v");
         await expect(page.locator("textarea[readonly]")).toHaveValue(/\n\s+"project"/);
-      }, page.locator("textarea[readonly]"));
+      }, page.locator("textarea[readonly]"), 5200);
       const formatted = await page.locator("textarea[readonly]").inputValue();
       if (JSON.parse(formatted).project !== "MorphKit" || !formatted.includes("\n")) throw new Error("Expected real formatted JSON.");
+    }
+    if (!extended) {
       await montage("Merge PDFs", "merge these pdfs", async () => {
         const drop = page.getByRole("button", { name: /Drop PDFs here/ });
         await expect(drop).toBeVisible();
@@ -267,7 +284,7 @@ async function take(browser, origin, name, square) {
     const endStart = now();
     await caption("");
     await c.endCard(site);
-    await wait(Math.max(2400, ((slow ? 43 : 30.25) - seconds()) * 1000));
+    await wait(Math.max(2400, ((extended ? 43 : 30.25) - seconds()) * 1000));
     clip(endStart, now());
     await c.stop();
     if (foreign.size) throw new Error("Browser attempted off-origin requests: " + [...foreign].join(", "));
@@ -315,8 +332,8 @@ try {
   });
   const wide = await take(browser, origin, "wide", false);
   const square = await take(browser, origin, "square", true);
-  const repeat = slow ? undefined : await take(browser, origin, "repeat", false);
-  await publish(output, temp, { wide, square, repeat, dark, site, slow });
+  const repeat = extended ? undefined : await take(browser, origin, "repeat", false);
+  await publish(output, temp, { wide, square, repeat, dark, site, extended, showcase });
 } finally {
   await browser?.close();
   server.kill();

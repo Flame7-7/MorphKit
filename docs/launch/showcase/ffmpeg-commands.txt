@@ -1,0 +1,23 @@
+ffmpeg -hide_banner -loglevel error -y -f image2pipe -framerate 30 -vcodec mjpeg -i - -f lavfi -i anullsrc=channel_layout=stereo:sample_rate=48000 -vf "scale=1920:1080:flags=lanczos,setsar=1,fade=t=out:st=42.793:d=0.34" -c:v libx264 -preset fast -crf 19 -pix_fmt yuv420p -c:a aac -b:a 96k -shortest -movflags +faststart test-results/launch/take-EYFnV2/wide.mp4
+ffmpeg -hide_banner -loglevel error -y -f image2pipe -framerate 30 -vcodec mjpeg -i - -f lavfi -i anullsrc=channel_layout=stereo:sample_rate=48000 -vf "scale=1080:1080:flags=lanczos,setsar=1,fade=t=out:st=42.793:d=0.34" -c:v libx264 -preset fast -crf 19 -pix_fmt yuv420p -c:a aac -b:a 96k -shortest -movflags +faststart test-results/launch/take-EYFnV2/square.mp4
+ffprobe -v error -show_streams -show_format -of json test-results/launch/take-EYFnV2/wide.mp4
+ffprobe -v error -show_streams -show_format -of json test-results/launch/take-EYFnV2/square.mp4
+ffmpeg -hide_banner -loglevel error -y -ss 25.998 -i test-results/launch/take-EYFnV2/wide.mp4 -frames:v 1 -threads 1 docs/launch/showcase/thumbnail.png
+ffmpeg -hide_banner -loglevel error -y -ss 1 -i test-results/launch/take-EYFnV2/wide.mp4 -frames:v 1 -threads 1 docs/launch/showcase/qa/01s.png
+ffmpeg -hide_banner -loglevel error -y -ss 1 -i test-results/launch/take-EYFnV2/square.mp4 -frames:v 1 -threads 1 docs/launch/showcase/qa/square-01s.png
+ffmpeg -hide_banner -loglevel error -y -ss 5 -i test-results/launch/take-EYFnV2/wide.mp4 -frames:v 1 -threads 1 docs/launch/showcase/qa/05s.png
+ffmpeg -hide_banner -loglevel error -y -ss 5 -i test-results/launch/take-EYFnV2/square.mp4 -frames:v 1 -threads 1 docs/launch/showcase/qa/square-05s.png
+ffmpeg -hide_banner -loglevel error -y -ss 10 -i test-results/launch/take-EYFnV2/wide.mp4 -frames:v 1 -threads 1 docs/launch/showcase/qa/10s.png
+ffmpeg -hide_banner -loglevel error -y -ss 10 -i test-results/launch/take-EYFnV2/square.mp4 -frames:v 1 -threads 1 docs/launch/showcase/qa/square-10s.png
+ffmpeg -hide_banner -loglevel error -y -ss 17 -i test-results/launch/take-EYFnV2/wide.mp4 -frames:v 1 -threads 1 docs/launch/showcase/qa/17s.png
+ffmpeg -hide_banner -loglevel error -y -ss 17 -i test-results/launch/take-EYFnV2/square.mp4 -frames:v 1 -threads 1 docs/launch/showcase/qa/square-17s.png
+ffmpeg -hide_banner -loglevel error -y -ss 24 -i test-results/launch/take-EYFnV2/wide.mp4 -frames:v 1 -threads 1 docs/launch/showcase/qa/24s.png
+ffmpeg -hide_banner -loglevel error -y -ss 24 -i test-results/launch/take-EYFnV2/square.mp4 -frames:v 1 -threads 1 docs/launch/showcase/qa/square-24s.png
+ffmpeg -hide_banner -loglevel error -y -ss 29 -i test-results/launch/take-EYFnV2/wide.mp4 -frames:v 1 -threads 1 docs/launch/showcase/qa/29s.png
+ffmpeg -hide_banner -loglevel error -y -ss 29 -i test-results/launch/take-EYFnV2/square.mp4 -frames:v 1 -threads 1 docs/launch/showcase/qa/square-29s.png
+ffmpeg -hide_banner -loglevel error -y -ss 32 -i test-results/launch/take-EYFnV2/wide.mp4 -frames:v 1 -threads 1 docs/launch/showcase/qa/32s.png
+ffmpeg -hide_banner -loglevel error -y -ss 32 -i test-results/launch/take-EYFnV2/square.mp4 -frames:v 1 -threads 1 docs/launch/showcase/qa/square-32s.png
+ffmpeg -hide_banner -loglevel error -y -ss 37 -i test-results/launch/take-EYFnV2/wide.mp4 -frames:v 1 -threads 1 docs/launch/showcase/qa/37s.png
+ffmpeg -hide_banner -loglevel error -y -ss 37 -i test-results/launch/take-EYFnV2/square.mp4 -frames:v 1 -threads 1 docs/launch/showcase/qa/square-37s.png
+ffmpeg -hide_banner -loglevel error -y -ss 41 -i test-results/launch/take-EYFnV2/wide.mp4 -frames:v 1 -threads 1 docs/launch/showcase/qa/41s.png
+ffmpeg -hide_banner -loglevel error -y -ss 41 -i test-results/launch/take-EYFnV2/square.mp4 -frames:v 1 -threads 1 docs/launch/showcase/qa/square-41s.png

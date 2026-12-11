@@ -1,0 +1,23 @@
+1
+00:00:00,012 --> 00:00:10,355
+Every file tool. One command bar.
+
+2
+00:00:10,355 --> 00:00:23,301
+Runs on your device. Nothing is uploaded.
+
+3
+00:00:23,301 --> 00:00:27,432
+368 tools. Zero uploads.
+
+4
+00:00:27,432 --> 00:00:31,332
+Convert units
+
+5
+00:00:31,332 --> 00:00:34,637
+Generate a UUID
+
+6
+00:00:34,637 --> 00:00:39,828
+JSON formatter

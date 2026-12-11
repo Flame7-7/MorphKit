@@ -1,5 +1,9 @@
 # Launch demo verification
 
+## Four-command showcase
+
+The landscape and square cuts each run for 43.14 seconds. They show the photo-to-ZIP workflow followed by `5 km to miles`, `uuid`, and `format json`. The opening command takes 6.7 seconds to type, down from 13.3 in the single-workflow cut. In the landscape edit, the three shorter commands start around 27, 31, and 35 seconds. The image pipeline runs offline at normal playback speed and produces the same 170.9 KB ZIP. I viewed nine extracted frames from each cut and checked the landscape conversion and UUID results at 29.8 and 33 seconds. [Measurements](showcase/measurements.json) · [Extracted frames](showcase/qa/) · [FFmpeg and FFprobe commands](showcase/ffmpeg-commands.txt)
+
 ## Slower walkthrough
 
 The landscape walkthrough runs for 43.54 s at 1920 × 1080. The square cut runs for 43.95 s at 1080 × 1080. FFprobe verified 30 fps, H.264, yuv420p, silent AAC and fast start. Live typing takes about 13.3 seconds in each cut. Both takes show the offline workflow at normal speed and matched the original 170.9 KB ZIP result. I extracted and viewed frames from both cuts, checking the typed sentence, attachment, offline badge, result and end card. [Slow-cut frames](slow/qa/) · [Measurements](slow/measurements.json) · [FFmpeg and FFprobe commands](slow/ffmpeg-commands.txt)
