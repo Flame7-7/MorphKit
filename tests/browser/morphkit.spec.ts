@@ -575,6 +575,7 @@ test("the sample portrait command creates a ZIP and ends on the comparison", asy
   await page.getByLabel("Select files").setInputFiles({ name: "portrait.webp", mimeType: "image/webp", buffer: await fixture.body() });
   await command.press("Enter");
   await expectWorkflowResult(page, page.getByRole("link", { name: /morphkit.zip/ }), 25_000);
+  await expect(page.getByText(/^Done · /)).toHaveCount(4);
   const compare = page.getByRole("slider", { name: "Compare before and after" });
   await expect(compare).toBeVisible();
   await compare.fill("34");

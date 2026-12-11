@@ -637,6 +637,8 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
                     setPreviewStep(done && previewStep !== index ? index : undefined);
                   }}>{toolDetails(tool).title}</button>
                 <small>{status}</small>
+                {now.running && now.progress === index && <progress
+                  aria-label={toolDetails(tool).title + " progress"} value={now.toolProgress?.progress} max={1} />}
               </li>;
             })}
           </ol>}
@@ -646,6 +648,7 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
             : <FileThumbnail file={intermediate.files[0]} />)}
           {(intermediate?.kind === "video" || intermediate?.kind === "audio") && intermediate.files[0] &&
             <MediaPreview file={intermediate.files[0]} kind={intermediate.kind} />}
+          {intermediate?.kind === "pdfs" && intermediate.files[0] && <PdfStrip file={intermediate.files[0]} operation="" options={{}} />}
           {fileKind && <input ref={picker} className="sr-only" type="file" tabIndex={-1} aria-label="Select files"
             accept={acceptsFiles[fileKind]} multiple onChange={(event) => {
               void attach(Array.from(event.target.files ?? [])); event.target.value = "";
