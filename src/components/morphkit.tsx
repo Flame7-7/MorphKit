@@ -279,7 +279,7 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
     if (!added.length) return;
     const kind = filesKind(added);
     let current = active;
-    if (!current && query) {
+    if (query && (!current || current.source === "regex" && !accepts(toolDetails(current.plan.steps[0].tool).input, kind))) {
       try { current = { command: query, plan: scoreSentence(query, kind), source: "regex" }; }
       catch { /* Propose a starter for the files instead. */ }
     }
@@ -297,7 +297,7 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
     setNotice(undefined);
     now.clearResult();
     if (compatible && current) {
-      if (!active) pin(prompt, current.plan, current.source);
+      if (current !== active) pin(prompt, current.plan, current.source);
       return;
     }
     if (kind === "images" || kind === "pdfs") {

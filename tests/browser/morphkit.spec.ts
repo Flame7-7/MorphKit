@@ -100,6 +100,24 @@ test("an unmatched command offers three tools and opens the library", async ({ p
   await expect(page.getByRole("searchbox", { name: "Search tools" })).toBeVisible();
 });
 
+test("dropping a PDF reranks a vague resize command against its input kind", async ({ page }) => {
+  await page.goto("/");
+  const editor = page.getByRole("textbox", { name: "Describe a task" });
+  await editor.fill("make it smaller");
+  const drop = page.getByRole("button", { name: /Drop images here/ });
+  await expect(drop).toBeVisible();
+  const pdf = await PDFDocument.create();
+  pdf.addPage();
+  await drop.evaluate((target, encoded) => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0))], "source.pdf", { type: "application/pdf" }));
+    target.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer }));
+  }, Buffer.from(await pdf.save()).toString("base64"));
+  await expect(page.locator(".morph-card")).toHaveAttribute("data-mode", "pdfs");
+  await expect(page.getByRole("button", { name: /source\.pdf/ }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Run tool" })).toBeVisible();
+});
+
 test("an old planner reply cannot reopen the image card after an edit", async ({ page }) => {
   await page.addInitScript(() => {
     window.Worker = new Proxy(window.Worker, {
