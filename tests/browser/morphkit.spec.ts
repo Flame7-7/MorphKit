@@ -661,7 +661,7 @@ test("dropping a photo outside the editor proposes a sentence and fills its slot
   }, fixture.buffer.toString("base64"));
   const editor = page.getByRole("textbox", { name: "Describe a task" });
   await expect(editor).toContainText("Resize, convert or remove background?");
-  await page.getByRole("button", { name: "Convert images", exact: true }).click();
+  await page.getByRole("option", { name: /^Convert images/ }).getByRole("button").click();
   await expect(editor.getByRole("button", { name: "[dropped.png]" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Download dropped.webp" })).toBeVisible();
 });
@@ -670,10 +670,12 @@ test("plain-text paste, undo and redo preserve the command and its caret", async
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   const editor = page.getByRole("textbox", { name: "Describe a task" });
-  await page.keyboard.press("Control+k");
+  await editor.focus();
+  await expect(editor).toHaveAttribute("autocapitalize", "off");
   await expect(editor).toBeFocused();
-  await expect(page.locator(".idle-sentence")).toBeHidden();
+  await expect(page.locator(".idle-sentence")).toHaveText("What do you want to do?");
   await editor.fill("Format JSON");
+  await expect(page.locator(".idle-sentence")).toBeHidden();
   await editor.press("End");
   await editor.evaluate((node) => {
     const clipboard = new DataTransfer();
