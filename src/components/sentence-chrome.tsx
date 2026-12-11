@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { MorphGlyph } from "./morph-glyph";
 import { idleCommands, starterCommands } from "./starter-commands";
 
 export function SentenceHeader({ total, browse }: { total: number; browse: () => void }) {
   return <header className="sentence-header">
-    <a className="wordmark" href="/" aria-label="MorphKit"><img src="/icon.svg" width="30" height="30" alt="" />MorphKit</a>
-    <button type="button" aria-haspopup="dialog" onClick={browse}>Browse {total} tools <kbd aria-hidden="true">/</kbd></button>
+    <a className="wordmark" href="/" aria-label="MorphKit">MorphKit</a>
+    <button type="button" aria-haspopup="dialog" onClick={browse} aria-label={"Browse " + total + " tools"}><kbd aria-hidden="true">/</kbd></button>
   </header>;
 }
 
@@ -27,20 +28,7 @@ export function MorphCard({ children, mode = "idle" }: { children: ReactNode; mo
     observer.observe(body);
     return () => observer.disconnect();
   }, []);
-  return <div className="morph-card" ref={shell} data-mode={mode}><div ref={content} className="card-body">{children}</div></div>;
-}
-
-export function FileStarter({ choose }: { choose: (files: File[]) => void }) {
-  const picker = useRef<HTMLInputElement>(null);
-  return <><button className="attach-files" type="button" aria-label="Attach files" title="Attach files"
-    onClick={() => picker.current?.click()}>+</button>
-    <input hidden ref={picker} type="file" multiple aria-label="Attach files to a new command"
-      onChange={(event) => { const files = Array.from(event.target.files ?? []); if (files.length) choose(files); event.target.value = ""; }} /></>;
-}
-
-export function WorkspaceFooter({ jev }: { jev?: boolean }) {
-  return <footer className="workspace-footer"><span>{jev ? "Files stay local · Jev enabled" : "Everything runs in your browser. No uploads."}</span>
-    <span><kbd>/</kbd> Tools <kbd>↵</kbd> Run</span></footer>;
+  return <div className="morph-card" ref={shell} data-mode={mode}><MorphGlyph mode={mode} /><div ref={content} className="card-body">{children}</div></div>;
 }
 
 export function SentenceExamples({ choose, preview }: {

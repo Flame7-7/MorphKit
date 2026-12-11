@@ -83,7 +83,7 @@ export function SentenceEditor({ editor, text, nodes, idle, maxLength, disabled,
   progress?: { step: number; fraction: number };
   snapshot?: SentenceSnapshot;
   history: RefObject<SentenceHistory | null>;
-  onEdit: (value: string, snapshot?: SentenceSnapshot) => void;
+  onEdit: (value: string, snapshot?: SentenceSnapshot, pasted?: boolean) => void;
   onKey?: (event: KeyboardEvent<HTMLDivElement>) => void;
   renderToken?: (node: SentenceNode) => ReactNode;
 }) {
@@ -127,14 +127,14 @@ export function SentenceEditor({ editor, text, nodes, idle, maxLength, disabled,
       return currentSelection(root!) ?? caret.current ?? [text.length, text.length];
     }
 
-    function replace(value: string, selection = range()) {
+    function replace(value: string, selection = range(), pasted = false) {
       const [start, end] = [...selection].sort((a, b) => a - b);
       const insert = plainText(value).slice(0, Math.max(0, maxLength - (text.length - end + start)));
       const next = text.slice(0, start) + insert + text.slice(end);
       caret.current = [start + insert.length, start + insert.length];
       if (next !== text) {
         remember(selection);
-        onEdit(next);
+        onEdit(next, undefined, pasted);
       }
     }
 
@@ -175,7 +175,7 @@ export function SentenceEditor({ editor, text, nodes, idle, maxLength, disabled,
     function paste(event: ClipboardEvent) {
       if (event.target !== root) return;
       event.preventDefault();
-      replace(event.clipboardData?.getData("text/plain") ?? "");
+      replace(event.clipboardData?.getData("text/plain") ?? "", range(), true);
     }
 
     function key(event: globalThis.KeyboardEvent) {

@@ -32,6 +32,92 @@ test.beforeEach(async ({ page }, info) => {
   }, info.title.includes("local LLM stub"));
 });
 
+async function showDebug(page: Page) {
+  await page.getByRole("button", { name: /Browse .* tools/ }).click();
+  await page.getByText("Local mode", { exact: true }).click();
+  await page.getByLabel("Show planner source").check();
+  await page.keyboard.press("Escape");
+}
+
+test("image command morphs, processes a dropped image and downloads WebP without Run", async ({ page }) => {
+  await page.goto("/");
+  const editor = page.getByRole("textbox", { name: "Describe a task" });
+  await editor.fill("resize to 800px wide and convert to webp");
+  const well = page.getByRole("button", { name: /Drop images here/ });
+  await expect(well).toBeVisible();
+  const fixture = await fixtureImage(page);
+  await well.evaluate((target, encoded) => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File([Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0))], "photo.png", { type: "image/png" }));
+    target.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer }));
+  }, fixture.buffer.toString("base64"));
+  await expect(page.getByRole("slider", { name: "Compare before and after" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Result" })).toContainText(/→.*%/);
+  await expect(page.getByRole("button", { name: /^Run/ })).toHaveCount(0);
+  const download = page.waitForEvent("download");
+  await page.getByRole("link", { name: "Download photo.webp" }).click();
+  expect((await download).suggestedFilename()).toBe("photo.webp");
+});
+
+test("calculator and UUID show live results, and a fragment stays idle", async ({ page }) => {
+  await page.goto("/");
+  const editor = page.getByRole("textbox", { name: "Describe a task" });
+  await editor.fill("remind me");
+  await expect(page.locator(".morph-card")).toHaveAttribute("data-mode", "idle");
+  await editor.fill("5 km to miles");
+  await expect(page.getByRole("button", { name: /Copy result: 3\.10/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Run/ })).toHaveCount(0);
+  await editor.fill("uuid");
+  const value = page.getByRole("button", { name: /^Copy result: [0-9a-f-]{36}$/ });
+  await expect(value).toBeVisible();
+  const old = await value.textContent();
+  await page.getByRole("button", { name: "Regenerate" }).click();
+  await expect(value).not.toHaveText(old!);
+});
+
+test("an old planner reply cannot reopen the image card after an edit", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.Worker = new Proxy(window.Worker, {
+      construct(target, args, constructor) {
+        if ((args[1] as WorkerOptions | undefined)?.name !== "morphkit-local-planner") return Reflect.construct(target, args, constructor);
+        const channel = new EventTarget();
+        return Object.assign(channel, {
+          postMessage(message: { id?: number }) {
+            if (message.id === undefined) return;
+            setTimeout(() => {
+              channel.dispatchEvent(new MessageEvent("message", { data: {
+                id: message.id, type: "result", plan: { steps: [{ tool: "imageResize", options: { width: 640 } }] },
+              } }));
+              document.body.setAttribute("data-late-plan-delivered", "true");
+            }, 650);
+            document.body.setAttribute("data-plan-started", "true");
+          },
+        });
+      },
+    });
+  });
+  await page.goto("/");
+  const editor = page.getByRole("textbox", { name: "Describe a task" });
+  await editor.fill("resize photos to 640px");
+  await expect(page.locator("body")).toHaveAttribute("data-plan-started", "true");
+  await editor.fill("remind me");
+  await expect(page.locator("body")).toHaveAttribute("data-late-plan-delivered", "true");
+  await expect(page.locator(".morph-card")).toHaveAttribute("data-mode", "idle");
+});
+
+test("reduced motion disables the height transition and breathing glyph", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const card = page.locator(".morph-card");
+  const glyph = card.locator("path");
+  const idle = await glyph.getAttribute("d");
+  await expect(card).toHaveCSS("transition-duration", "0s");
+  await expect(card.locator("svg")).toHaveCSS("animation-name", "none");
+  await page.getByRole("textbox", { name: "Describe a task" }).fill("uuid");
+  await expect(card).toHaveAttribute("data-mode", "none");
+  await expect(glyph).not.toHaveAttribute("d", idle!);
+});
+
 test("examples preview on hover and keyboard focus before committing to a workflow", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
@@ -52,9 +138,10 @@ test("examples preview on hover and keyboard focus before committing to a workfl
 
 test("the local LLM stub handles language beyond the regex and marks its source", async ({ page }) => {
   await page.goto("/");
+  await showDebug(page);
   const command = page.getByRole("textbox", { name: "Describe a task" });
   await command.fill("Give this picture a horizontal extent of six hundred and forty pixels");
-  await expect(page.getByRole("button", { name: "Width in pixels", exact: true })).toHaveText("640 px");
+  await expect(page.getByRole("button", { name: "Width in pixels", exact: true })).toHaveText(/640/);
   await expect(page.getByText("ai-local", { exact: true })).toBeVisible();
 });
 
@@ -66,10 +153,10 @@ test("the command card changes from image controls to a text tool in place", asy
   const initial = await card.boundingBox();
   await editor.fill("Resize photos to 800 px wide");
   await expect(card.getByRole("button", { name: /Drop images here/ })).toBeVisible();
-  const width = card.getByRole("slider", { name: "Adjust Width in pixels" });
+  const width = card.getByRole("button", { name: "Width in pixels", exact: true });
   await width.focus();
   await width.press("ArrowRight");
-  await expect(editor.getByRole("button", { name: "Width in pixels" })).toHaveText("801 px");
+  await expect(width).toHaveText("801 px");
   expect((await card.boundingBox())!.height).toBeGreaterThan(initial!.height + 80);
   const shell = await card.elementHandle();
   await editor.fill("Format JSON with 2 spaces");
@@ -96,6 +183,8 @@ test("desktop command morphs into a working image pipeline and downloads a real 
   page.on("request", (request) => { if (request.method() === "POST") posts.push(request.url()); });
   await page.goto("/");
   await page.keyboard.press("Control+k");
+  await showDebug(page);
+  await page.keyboard.press("Control+k");
   const command = page.getByRole("textbox", { name: "Describe a task" });
   const surface = page.getByRole("region", { name: "Command and tools" });
   await expect(command).toBeFocused();
@@ -105,16 +194,16 @@ test("desktop command morphs into a working image pipeline and downloads a real 
   await expect(command).toBeFocused();
   await page.getByLabel("Select files").setInputFiles(await fixtureImage(page));
   await command.fill("Resize images to 24 pixels then");
-  await expect(page.getByRole("button", { name: "Run tool" })).toBeDisabled();
+  await expect(page.getByRole("region", { name: "Workflow", exact: true })).toHaveCount(0);
   await command.fill("Resize images to 24 pixels then convert to WebP then compress to 65% then create a ZIP");
-  await expect(surface.getByRole("button", { name: "Run workflow" })).toBeEnabled();
+  await expect(surface.getByRole("list", { name: "Workflow steps" })).toBeVisible();
   await expect(command).toBeFocused();
   expect(await surface.evaluate((node: HTMLElement) => node.offsetWidth)).toBe(idleWidth);
   await expect(surface.getByRole("button", { name: "[source.png]", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Width in pixels", exact: true })).toHaveText("24 px");
+  await page.getByRole("button", { name: "Compress images", exact: true }).click();
   await expect(page.getByRole("button", { name: "Quality (%)", exact: true })).toHaveText("65%");
   await expect(page.getByText("regex", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Run workflow" }).click();
   await expect(page.getByRole("region", { name: "Result", exact: true })).toBeVisible();
   const download = page.waitForEvent("download");
   await page.getByRole("link", { name: /morphkit.zip/ }).click();
@@ -145,7 +234,6 @@ test("PDF and QR workspaces generate valid local files", async ({ page }) => {
   await palette.getByRole("searchbox", { name: "Search tools" }).fill("QR");
   await palette.getByRole("button", { name: /Generate QR code/ }).click();
   await page.getByLabel("Input text").fill("https://example.com/morphkit");
-  await page.getByRole("button", { name: "Run tool" }).click();
   const qr = page.getByRole("img", { name: "morphkit-qr.png" });
   await expect(qr).toBeVisible();
   expect(await qr.evaluate((image: HTMLImageElement) => image.decode().then(() => image.naturalWidth))).toBeGreaterThan(200);
@@ -168,7 +256,6 @@ test("image rotation and grayscale preserve the expected dimensions and pixel va
   await command.fill("Rotate image 90 degrees then make it grayscale");
   await command.press("Enter");
   await page.getByLabel("Select files").setInputFiles(await fixtureImage(page));
-  await page.getByRole("button", { name: "Run workflow" }).click();
   const preview = page.getByRole("img", { name: "source.png" });
   await expect(preview).toBeVisible();
   const output = await preview.evaluate(async (image: HTMLImageElement) => {
@@ -187,7 +274,6 @@ test("an image filter chain keeps rounded transparency inside the ZIP", async ({
   await page.getByRole("textbox", { name: "Describe a task" })
     .fill("Sepia, round corners into a circle, add watermark 'MorphKit', zip it");
   await page.getByLabel("Select files").setInputFiles(await fixtureImage(page));
-  await page.getByRole("button", { name: "Run workflow" }).click();
   const pending = page.waitForEvent("download");
   await page.getByRole("link", { name: /morphkit.zip/ }).click();
   const result = await pending;
@@ -237,6 +323,7 @@ test("explicitly enabled and configured Jev receives only the command after loca
   await page.goto("/");
   await page.getByRole("button", { name: /^Browse \d+ tools$/ }).click();
   await page.getByText("Local mode", { exact: true }).click();
+  await page.getByLabel("Show planner source").check();
   await page.getByRole("checkbox", { name: "Use TypeSafe Jev" }).check();
   await page.keyboard.press("Escape");
   await page.getByRole("textbox", { name: "Describe a task" }).fill("Format JSON");
@@ -320,7 +407,7 @@ test("PDF text extraction and image OCR feed the text panel", async ({ page }) =
     context.fillText("LOCAL OCR", 45, 125);
     return canvas.toDataURL().split(",")[1];
   });
-  await page.getByRole("button", { name: "Do another" }).click();
+  await page.getByRole("textbox", { name: "Describe a task" }).press("Escape");
   await command.fill("OCR this image");
   await page.getByLabel("Select files").setInputFiles({ name: "text.png", mimeType: "image/png", buffer: Buffer.from(encoded, "base64") });
   await page.getByRole("button", { name: "Run tool" }).click();
@@ -363,16 +450,12 @@ test("a narrow viewport can reload offline and run a workflow after an invalid i
   await page.waitForFunction(() => navigator.serviceWorker?.controller?.state === "activated");
   await context.setOffline(true);
   await page.reload();
-  await expect.poll(() => page.locator(".wordmark img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  await expect(page.getByRole("link", { name: "MorphKit" })).toBeVisible();
   await page.getByRole("button", { name: "Format JSON", exact: true }).click();
   await page.getByLabel("Input text").fill("{invalid}");
-  await page.getByRole("button", { name: "Run tool" }).click();
   await expect(page.getByRole("region", { name: "Workflow", exact: true }).getByRole("alert")).toContainText("Enter valid JSON");
-  await page.getByText("Settings and steps", { exact: true }).click();
-  await page.getByRole("combobox", { name: "Choose a compatible step" }).selectOption("base64Encode");
-  await page.getByRole("button", { name: "Add step" }).click();
+  await page.getByRole("textbox", { name: "Describe a task" }).fill("Format JSON, then Base64 encode");
   await page.getByLabel("Input text").fill('{"working":true}');
-  await page.getByRole("button", { name: "Run workflow" }).click();
   await expect(page.getByLabel("Text result")).toHaveValue(Buffer.from('{\n  "working": true\n}').toString("base64"));
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
@@ -384,8 +467,8 @@ test("at 360px the light theme, suggestions and tool palette work from the keybo
   const command = page.getByRole("textbox", { name: "Describe a task" });
   const suggestions = page.getByRole("listbox", { name: "Command suggestions" });
   await expect(page.getByText("Resize photos to 800 px wide", { exact: true })).toBeVisible();
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(244, 241, 234)");
-  await expect(command).toHaveCSS("font-size", "26px");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(246, 244, 238)");
+  await expect(command).toHaveCSS("font-size", "32px");
   expect(await page.evaluate(() => getComputedStyle(document.body, "::before").animationName)).toBe("none");
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(800);
@@ -422,11 +505,10 @@ test("at 360px the light theme, suggestions and tool palette work from the keybo
 test("image results offer a draggable comparison and a ZIP of all transformed files", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/");
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(18, 18, 17)");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(16, 16, 16)");
   await page.getByRole("textbox", { name: "Describe a task" }).fill("Invert colors");
   const original = await fixtureImage(page);
   await page.getByLabel("Select files").setInputFiles([original, { ...original, name: "other.png" }]);
-  await page.getByRole("button", { name: "Run tool" }).click();
   const slider = page.getByRole("slider", { name: "Compare before and after" });
   await expect(slider).toBeVisible();
   await slider.focus();
@@ -447,9 +529,8 @@ test("a query deep link preloads and runs a calculator", async ({ page }) => {
   await page.goto("/?q=Expression%20calculator");
   await expect(page.getByLabel("Input text")).toBeVisible();
   await page.getByLabel("Input text").fill("(2 + 3) ^ 2");
-  await page.getByRole("button", { name: "Run tool" }).click();
-  await expect(page.getByLabel("Text result")).toHaveValue("25");
-  await expect(page.getByRole("button", { name: "Copy" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copy result: 25" })).toBeVisible();
+
 });
 
 test("dedicated pages publish metadata and accept a pasted text pair", async ({ page, request }) => {
@@ -460,7 +541,6 @@ test("dedicated pages publish metadata and accept a pasted text pair", async ({ 
   await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", "Text diff | MorphKit");
   await page.getByLabel("First input").fill("same\nold\n---\nsame\nnew");
   await expect(page.getByLabel("Second input")).toHaveValue("same\nnew");
-  await page.getByRole("button", { name: "Run tool" }).click();
   await expect(page.getByLabel("Text result")).toHaveValue("  same\n- old\n+ new");
 });
 
@@ -485,7 +565,6 @@ test("the new ICO and image GIF tools encode real downloadable bytes", async ({ 
   await page.goto("/t/imageIco");
   const fixture = await fixtureImage(page);
   await page.getByLabel("Select files").setInputFiles(fixture);
-  await page.getByRole("button", { name: "Run tool" }).click();
   let pending = page.waitForEvent("download");
   await page.getByRole("link", { name: /source.ico/ }).click();
   const icon = await readFile((await (await pending).path())!);
@@ -494,7 +573,6 @@ test("the new ICO and image GIF tools encode real downloadable bytes", async ({ 
 
   await page.goto("/t/imageGif");
   await page.getByLabel("Select files").setInputFiles([fixture, { ...fixture, name: "other.png" }]);
-  await page.getByRole("button", { name: "Run tool" }).click();
   pending = page.waitForEvent("download");
   await page.getByRole("link", { name: "Download source.gif" }).click();
   const gif = await readFile((await (await pending).path())!);
@@ -533,7 +611,7 @@ test("resize parameters are inline, scrubbable, editable and applied on Enter", 
   await page.goto("/");
   const editor = page.getByRole("textbox", { name: "Describe a task" });
   await editor.fill("Resize photos to 80 px wide, then convert to WebP");
-  const width = editor.getByRole("button", { name: "Width in pixels" });
+  const width = page.getByRole("button", { name: "Width in pixels" });
   await expect(width).toHaveText("80 px");
   const rect = await width.boundingBox();
   if (!rect) throw new Error("The inline width token has no bounds.");
@@ -547,22 +625,21 @@ test("resize parameters are inline, scrubbable, editable and applied on Enter", 
   await width.focus();
   await width.press("ArrowUp");
   await expect(width).toHaveText("91 px");
-  await width.press("Control+z");
+  await editor.press("Control+z");
   await expect(width).toHaveText("90 px");
-  await width.press("Control+Shift+z");
+  await editor.press("Control+Shift+z");
   await expect(width).toHaveText("91 px");
   await width.click();
-  const number = editor.getByRole("spinbutton", { name: "Width in pixels" });
+  const number = page.getByRole("spinbutton", { name: "Width in pixels" });
   await number.fill("72");
   await number.press("Enter");
   await expect(width).toHaveText("72 px");
-  await editor.getByRole("combobox", { name: "Format", exact: true }).selectOption("png");
+  await page.getByRole("button", { name: "Convert images", exact: true }).click();
+  await page.getByRole("button", { name: "PNG", exact: true }).click();
   await page.getByLabel("Select files").setInputFiles(await fixtureImage(page));
   await expect(editor.getByRole("button", { name: "[source.png]" })).toBeVisible();
-  await editor.press("Enter");
   const receipt = page.getByRole("region", { name: "Result" });
-  await expect(receipt.getByRole("heading", { level: 1 })).toContainText("Resized 1 photo to 72 px");
-  await expect(receipt).toContainText("never left this device");
+  await expect(receipt).toContainText(/never left this device/i);
   const image = receipt.getByRole("img", { name: "source.png" });
   expect(await image.evaluate(async (node: HTMLImageElement) => { await node.decode(); return node.naturalWidth; })).toBe(72);
 });
@@ -578,10 +655,9 @@ test("dropping a photo outside the editor proposes a sentence and fills its slot
     target.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer }));
   }, fixture.buffer.toString("base64"));
   const editor = page.getByRole("textbox", { name: "Describe a task" });
-  await expect(editor).toContainText("Convert");
+  await expect(editor).toContainText("Resize, convert or remove background?");
+  await page.getByRole("button", { name: "Convert images", exact: true }).click();
   await expect(editor.getByRole("button", { name: "[dropped.png]" })).toBeVisible();
-  await expect(editor.getByRole("combobox", { name: "Format", exact: true })).toHaveValue("webp");
-  await editor.press("Enter");
   await expect(page.getByRole("link", { name: "Download dropped.webp" })).toBeVisible();
 });
 
@@ -615,7 +691,7 @@ test("IME composition can replace a selection and continue typing", async ({ pag
   await expect(editor).toHaveAttribute("aria-placeholder", "Describe a task");
   await expect(editor).toBeFocused();
   await editor.fill("Format JSON with 2 spaces");
-  await expect(editor.getByRole("button", { name: "Spaces per indent" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Spaces per indent" })).toBeVisible();
   await editor.press("Control+a");
   const session = await page.context().newCDPSession(page);
   await session.send("Input.imeSetComposition", { text: "にほん", selectionStart: 3, selectionEnd: 3 });
@@ -629,15 +705,14 @@ test("quoted text parameters can be edited and used without a model", async ({ p
   await page.goto("/");
   const editor = page.getByRole("textbox", { name: "Describe a task" });
   await editor.fill("Find and replace 'draft' with 'final' in text");
-  const replacement = editor.getByRole("button", { name: "Replace with" });
-  await expect(editor.getByRole("button", { name: "Find", exact: true })).toHaveText("draft");
+  const replacement = page.getByRole("button", { name: "Replace with" });
+  await expect(page.getByRole("button", { name: "Find", exact: true })).toHaveText("draft");
   await expect(replacement).toHaveText("final");
   await replacement.click();
-  const value = editor.getByRole("textbox", { name: "Replace with" });
+  const value = page.getByRole("textbox", { name: "Replace with" });
   await value.fill("published");
   await value.press("Enter");
   await expect(replacement).toHaveText("published");
   await page.getByRole("textbox", { name: "Input text", exact: true }).fill("The draft is ready.");
-  await editor.press("Enter");
   await expect(page.getByRole("textbox", { name: "Text result" })).toHaveValue("The published is ready.");
 });

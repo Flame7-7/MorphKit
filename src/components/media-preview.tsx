@@ -26,7 +26,7 @@ export function Comparison({ before, after }: { before: File; after: File }) {
     <div className="panel-heading"><h3>Before and after</h3><span>{Math.round(after.size / 1000)} KB output</span></div>
     <div className="compare-image" style={{ "--split": position + "%" } as React.CSSProperties}>
       {original && <img src={original} alt="Original image" />}
-      {result && <div className="compare-after"><img src={result} alt="Processed image" /></div>}
+      {result && <div className="compare-after"><img src={result} alt={after.name} /></div>}
       <div className="compare-divider" aria-hidden="true" />
       <span className="compare-label after">After</span><span className="compare-label before">Before</span>
       <input className="compare-range" type="range" min={0} max={100} value={position} aria-label="Compare before and after"

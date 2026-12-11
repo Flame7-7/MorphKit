@@ -4,10 +4,10 @@ Measured from the Next.js 16.5 production build with `npm run check:bundle`.
 
 | Measurement | Gzip bytes |
 | --- | ---: |
-| Home page | 139,407 |
-| Largest route, `/t/aiGrammar` | 139,711 |
+| Home page | 139,719 |
+| Largest route, `/t/aiGrammar` | 140,023 |
 | Strict limit | 150,000 |
-| Headroom on the largest route | 10,289 |
+| Headroom on the largest route | 9,977 |
 
 The check reads the initial scripts in all 369 prerendered pages, deduplicates external script URLs per page, and includes gzip-compressed inline scripts. It uses the modern browser path. Legacy `nomodule` scripts, CSS, fonts, deferred workbench chunks, workers, and runtime or model downloads are outside this initial JavaScript measurement.
 

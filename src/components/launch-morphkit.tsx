@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ToolId } from "@/lib/tools";
 import type { MorphKit as Workspace } from "./morphkit";
-import { FileStarter, IdleSentence, MorphCard, SentenceExamples, SentenceHeader, WorkspaceFooter, useIdleSentence } from "./sentence-chrome";
+import { IdleSentence, MorphCard, SentenceExamples, SentenceHeader, useIdleSentence } from "./sentence-chrome";
 
 type Action = "focus" | "tools";
 
@@ -83,10 +83,10 @@ export function LaunchMorphKit({ total, tool }: { total: number; tool?: { id: To
           onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) event.preventDefault(); }}
           onFocus={() => start("focus")}
           onInput={(event) => start("focus", (event.currentTarget.textContent ?? "").slice(0, 500))}>{tool?.sentence}</div>
-      </div><FileStarter choose={(items) => { setFiles(items); start("focus"); }} /></div></MorphCard>
+      </div></div></MorphCard>
       <SentenceExamples preview={preview} choose={(example) => start("focus", example)} />
       {error && <p role="alert">{error}</p>}
     </section>
-    <WorkspaceFooter /></div>
+    </div>
   </main>;
 }
