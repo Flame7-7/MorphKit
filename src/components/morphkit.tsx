@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { rankClause, splitPrompt, stepFromClause } from "@/lib/intent";
+import { rankClause, splitPrompt, stepFromClause, UncertainCommand } from "@/lib/intent";
 import type { PlannerProgress } from "@/lib/local-planner";
 import { planLocally, resetLocalPlanner } from "@/lib/planner-client";
 import type { ToolData } from "@/lib/runner";
@@ -42,6 +42,7 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
   const [planning, setPlanning] = useState(false);
   const [plannerProgress, setPlannerProgress] = useState<PlannerProgress>();
   const [notice, setNotice] = useState<Notice>();
+  const [unmatched, setUnmatched] = useState("");
   const [lookup, setLookup] = useState("");
   const [browse, setBrowse] = useState(false);
   const [highlight, setHighlight] = useState(0);
@@ -113,12 +114,17 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
     ? { kind: "text", text: inline.text } : draft, [inline, draft]);
   const alternatives = useMemo(() => {
     if (fileChoices.length) return fileChoices;
+    if (!browse && query && unmatched === query && !plan) {
+      const compatible = (id: ToolId) => !inputKind || !isFileKind(inputKind) || accepts(toolDetails(id).input, inputKind);
+      return [...new Set([...rankClause(query, query, inputKind).map(({ id }) => id),
+        ...commandSuggestions(query).map(({ tool }) => tool), ...toolIds])].filter(compatible).slice(0, 3);
+    }
     if (browse || query !== lookup || query.length < 3 || !readyCommand(query) || proposing || plan) return [];
     const ranks = rankClause(query, query, inputKind);
     if (ranks[1] && ranks[1].score >= 35 && ranks[0].score - ranks[1].score < 10) return [];
     return [...new Set([...ranks.filter(({ score }) => score >= 35).map(({ id }) => id),
       ...commandSuggestions(query).filter(({ score }) => score >= 4).map(({ tool }) => tool)])].slice(0, 6);
-  }, [browse, query, lookup, proposing, plan, inputKind, fileChoices]);
+  }, [browse, query, lookup, proposing, plan, inputKind, fileChoices, unmatched]);
 
   const runLive = useEffectEvent((current: Plan, data?: ToolData) => { void now.run(current, data); });
   useEffect(() => {
@@ -373,6 +379,7 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
 
   function editCommand(value: string, pasted = false) {
     if (value === "/" && !prompt) { setBrowse(true); return; }
+    setUnmatched("");
     const stamp = performance.now();
     const gap = stamp - timing.current.stamp;
     const intervals = pasted || gap >= 1500 || !timing.current.stamp ? [] : [...timing.current.intervals, gap].slice(-6);
@@ -429,7 +436,10 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
       await now.run(resolved.plan, liveDraft);
     } catch (error) {
       if (!request.signal.aborted) {
-            setNotice({ text: error instanceof Error ? error.message : "Couldn’t match a tool.", error: true });
+        if (error instanceof UncertainCommand) {
+          setNotice(undefined);
+          setUnmatched(query);
+        } else setNotice({ text: error instanceof Error ? error.message : "Couldn’t match a tool.", error: true });
       }
     } finally {
       if (pending.current === request) {
@@ -635,6 +645,10 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
             </li>;
           })}
         </ul>}
+        {!browse && !plan && query && unmatched === query && <div className="bar-message command-actions">
+          <span role="status">No match. Closest tools are shown above.</span>
+          <button type="button" className="quiet" onClick={() => setBrowse(true)}>Browse tools</button>
+        </div>}
         {!browse && !plan && plannerProgress && <p className="bar-message" role="status">Downloading browser model · approximately 870 MB · {Math.round(plannerProgress.progress * 100)}%</p>}
         {!browse && !plan && notice && <p className="bar-message" role={notice.error ? "alert" : "status"}>{notice.text}</p>}
       </MorphCard>

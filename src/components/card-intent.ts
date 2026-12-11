@@ -40,7 +40,7 @@ export function inlineIntent(command: string) {
   }
   const units: Record<string, string> = { mile: "mi", miles: "mi", kilometer: "km", kilometers: "km",
     meter: "m", meters: "m", inch: "in", inches: "in", feet: "ft", yard: "yd", yards: "yd" };
-  const length = /^(-?\d+(?:\.\d+)?)\s*(\w+)\s+(?:to|in)\s+(\w+)$/i.exec(command);
+  const length = /^(?:convert\s+)?(-?\d+(?:\.\d+)?)\s*(\w+)\s+(?:to|in)\s+(\w+)[?.]?$/i.exec(command);
   if (length) {
     const field = toolDetails("unitLength").fields.from;
     const from = units[length[2].toLowerCase()] ?? length[2].toLowerCase();
@@ -49,6 +49,8 @@ export function inlineIntent(command: string) {
       return { plan: parsePlan({ steps: [{ tool: "unitLength", options: { from, to } }] }), text: length[1] };
     }
   }
+  const percent = /^(?:(?:what is|calculate)\s+)?(-?\d+(?:\.\d+)?)\s*(?:%|percent)\s+of\s+(-?\d+(?:\.\d+)?)[?.]?$/i.exec(command);
+  if (percent) return { plan: parsePlan({ steps: [{ tool: "calcPercentageOf", options: {} }] }), text: percent[1] + " " + percent[2] };
   if (/^uuid$/i.test(command)) return { plan: parsePlan({ steps: [{ tool: "generateUuid", options: {} }] }) };
   const expression = /^(?:calculate\s+)?([\d().+*/%^\s-]+)$/i.exec(command);
   if (expression && /\d\s*[+*/%^\-]\s*[-.\d(]/.test(expression[1])) {

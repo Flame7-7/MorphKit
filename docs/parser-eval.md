@@ -1,20 +1,7 @@
 # Parser evaluation
 
-Run `npm run eval:parser` to reproduce. Top 1 checks the validated first step. Top 3 checks whether the expected tool appears in the three highest ranked candidates. The examples are authored with the tools and include aliases.
+The scoring parser got **27.9% top 1** and **56.1% top 3** on 613 held-out commands covering the original 368 tools. The same set scored 10.0% and 40.0% before the changes. The held-out phrases are frozen. The separate tuning set covers named regressions and attached-file routing.
 
-| Category | Examples | Top 1 | Top 3 |
-| --- | ---: | ---: | ---: |
-| Images | 189 | 100.0% | 100.0% |
-| PDF | 81 | 100.0% | 100.0% |
-| Text | 165 | 100.0% | 100.0% |
-| Developer | 177 | 100.0% | 100.0% |
-| Files | 36 | 100.0% | 100.0% |
-| Media | 81 | 100.0% | 100.0% |
-| Ciphers & Encodings | 57 | 100.0% | 100.0% |
-| Numbers & Calculators | 189 | 100.0% | 100.0% |
-| Color | 45 | 100.0% | 100.0% |
-| Generators | 63 | 100.0% | 100.0% |
-| Local AI | 21 | 100.0% | 100.0% |
-| Overall | 1104 | 100.0% | 100.0% |
+Run `npm run eval:parser:heldout` for category scores and misses. Add `-- --summary --stub` to see how many expected plans pass the local LLM candidate shortlist and schema validator. The gold-answer stub passed **83.4%** after the changes and **83.2%** before. It does not predict real model accuracy.
 
-No missed commands in the registered example set. This set does not estimate performance on unseen phrasing.
+`npm run eval:parser` runs the registry-example contract checks. See [REPORT.md](../REPORT.md) for measurements and methodology.

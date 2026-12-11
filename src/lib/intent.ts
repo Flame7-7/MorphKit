@@ -66,27 +66,61 @@ const commandStarts = new Set([
     .map((title) => title.match(/^\p{L}+/u)?.[0].toLowerCase() ?? "")),
 ]);
 
+// Phrase cues for commands whose vocabulary differs from the tool title.
+const intentCues: readonly [ToolId, RegExp][] = [
+  ["imageConvert", /\b(?:screenshot|screen shot)\b.*\b(?:to|into|as)\b.*\b(?:webp|jpe?g|png)\b/i],
+  ["imageBackground", /\b(?:get rid of|erase|delete)\s+(?:the\s+)?background\b/i],
+  ["imagesToPdf", /\b(?:put|bundle|combine|pack)\b.*\b(?:photos?|pictures?|images?)\b.*\b(?:in|into|as)\b.*\bpdf\b/i],
+  ["pdfText", /\b(?:pull|get|extract|copy)\b.*\btext\b.*\bscanned\s+(?:doc(?:ument)?|pdf)\b/i],
+  ["textCount", /\bhow many\s+(?:words?|characters?|lines?)\b/i],
+  ["calcPercentageOf", /\d\s*(?:%|percent)\s+of\s+[-+]?\d/i],
+  ["unitLength", /\b\d+(?:\.\d+)?\s*(?:millimet(?:er|re)s?|centimet(?:er|re)s?|kilomet(?:er|re)s?|met(?:er|re)s?|miles?|inches?|yards?|feet|mm|cm|km|mi|ft|yd|in|m)\s+(?:to|in)\s+(?:millimet(?:er|re)s?|centimet(?:er|re)s?|kilomet(?:er|re)s?|met(?:er|re)s?|miles?|inches?|yards?|feet|mm|cm|km|mi|ft|yd|in|m)\b/i],
+  ["generateUuid", /\b(?:generate|give|make|create)\b.*\buuid\b/i],
+  ["videoConvert", /\b(?:make|create)\b.*\bgif\b.*\b(?:from|out of)\b.*\b(?:video|clip|movie)\b/i],
+  ["calcAttendanceTarget", /\b(?:classes|lectures)\b.*\b(?:skip|miss)\b.*\battendance\b/i],
+  ["aiTranslate", /\btranslate\b.*\b(?:to|into)\s+(?:english|spanish|french|german|hindi|chinese|japanese)\b/i],
+  ["aiSummarize", /\bsummari[sz]e\b.*\b(?:article|document|passage|post|essay|text)\b/i],
+];
+
+const distinctWords = new Map<string, number>();
+for (const { names, keywords } of searchIndex) {
+  for (const word of new Set([...names.flat(), ...keywords])) {
+    distinctWords.set(word, 1 + (distinctWords.get(word) ?? 0));
+  }
+}
+
 export function rankClause(clause: string, context = clause, preferred?: Kind): Candidate[] {
   const literal = clause.replace(quotedText, " ").trim();
   const terms = tokenize(literal);
   if (!terms.length || /\b(?:don['’]t|do not|never|instead of)\b/i.test(literal)) return [];
-  if (/^(?:how|why|what|when|where|who)\b/i.test(literal) && !knownNames.has(terms.join(" ")) &&
+  const cue = intentCues.find(([, pattern]) => pattern.test(literal))?.[0] ??
+    (/\b(?:make\b.*\bsmaller|shrink|chhota karo)\b/i.test(literal) ?
+      preferred === "pdfs" ? "pdfCompress" : preferred === "video" ? "videoCompress" :
+        preferred === "images" || /chhota karo/i.test(literal) ? "imageCompress" : undefined : undefined);
+  if (!cue && /^(?:how|why|what|when|where|who)\b/i.test(literal) && !knownNames.has(terms.join(" ")) &&
     !/\b(?:count|percentage|percent|many|much)\b/i.test(literal)) return [];
   const normalized = " " + terms.join(" ") + " ";
   const detected = mentionedKind(literal);
   const explicit = detected === "text" && (preferred === "pdfs" || preferred === "images") ? undefined : detected;
-  const available = explicit ?? preferred ?? mentionedKind(context);
+  const attached = preferred === "images" || preferred === "pdfs" || preferred === "video" ||
+    preferred === "audio" || preferred === "files" ? preferred : undefined;
+  const available = attached ?? explicit ?? preferred ?? mentionedKind(context);
   const query = new Set(terms);
   const results: Candidate[] = [];
   for (const { id, tool, names, keywords } of searchIndex) {
+    if (attached && !accepts(tool.input, attached)) continue;
     if (tool.exclude?.test(literal)) continue;
     const compatible = available && accepts(tool.input, available);
-    let best = 0;
+    let best = cue === id ? 85 : 0;
     for (const name of names) {
       if (!name.length) continue;
       const phrase = " " + name.join(" ") + " ";
       const overlap = name.filter((word) => query.has(word)).length;
-      const lexical = overlap >= 2 ? 25 * overlap / Math.max(name.length, query.size) : 0;
+      const coverage = overlap / name.length;
+      const rarity = name.filter((word) => query.has(word))
+        .reduce((sum, word) => sum + Math.log1p(searchIndex.length / (distinctWords.get(word) ?? 1)), 0);
+      const lexical = overlap >= 2 ? Math.min(39, 11 + coverage * 15 + rarity * 1.15) :
+        overlap === 1 ? Math.min(21, rarity * 3.5 + 3 * coverage) : 0;
       best = Math.max(best, normalized === phrase ? 100 : normalized.includes(phrase) ? 45 + Math.min(name.length * 3, 15) : lexical);
     }
     if (!tool.context || tool.context.test(literal) || (!explicit && (compatible || tool.context.test(context)))) {
@@ -97,8 +131,10 @@ export function rankClause(clause: string, context = clause, preferred?: Kind): 
     }
     if (!best) continue;
     const keywordScore = Math.min(5, terms.filter((word) => keywords.has(word)).length);
+    const quotedValue = clause !== literal && [...clause.matchAll(quotedText)].length > 0 &&
+      Object.values(tool.fields).some((field) => field.type === "text");
     const support = compatible ? (tool.input === available ? 9 : 3) : explicit ? -4 : 0;
-    results.push({ id, score: best + keywordScore + support });
+    results.push({ id, score: best + keywordScore + support + (quotedValue ? 5 : 0) });
   }
   return results.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id)).slice(0, 3);
 }
@@ -110,6 +146,13 @@ export class UncertainCommand extends Error {
 }
 
 export function stepFromClause(tool: ToolId, clause: string): Step {
+  if (tool === "videoConvert" && /\bgif\b.*\b(?:from|out of)\b/i.test(clause)) return { tool, options: { format: "gif" } };
+  if (tool === "aiTranslate") {
+    const field = toolDetails(tool).fields.language;
+    const language = /\b(?:to|into)\s+(\w+)\b/i.exec(clause)?.[1].toLowerCase();
+    const value = field.type === "select" && field.values.find((option) => option.toLowerCase() === language);
+    if (value) return { tool, options: { language: value } };
+  }
   return { tool, options: toolDetails(tool).parseOptions?.(clause) ?? {} };
 }
 

@@ -85,6 +85,17 @@ test("calculator and UUID show live results, and a fragment stays idle", async (
   await expect(value).not.toHaveText(old!);
 });
 
+test("an unmatched command offers three tools and opens the library", async ({ page }) => {
+  await page.goto("/");
+  const editor = page.getByRole("textbox", { name: "Describe a task" });
+  await editor.fill("quokkaplumbus zorbtext");
+  await editor.press("Enter");
+  await expect(page.getByRole("option")).toHaveCount(3);
+  await expect(page.getByText("No match. Closest tools are shown above.")).toBeVisible();
+  await page.getByRole("button", { name: "Browse tools" }).click();
+  await expect(page.getByRole("searchbox", { name: "Search tools" })).toBeVisible();
+});
+
 test("an old planner reply cannot reopen the image card after an edit", async ({ page }) => {
   await page.addInitScript(() => {
     window.Worker = new Proxy(window.Worker, {
