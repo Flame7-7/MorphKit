@@ -1,5 +1,5 @@
 [
-  {"prompt":"turn my screenshot into a webp","expected":["imageConvert"]},
+  {"prompt":"turn my screenshot into a webp","expected":["imageConvert"],"options":[{"format":"webp"}]},
   {"prompt":"get rid of the background","expected":["imageBackground"]},
   {"prompt":"put these photos in a pdf","expected":["imagesToPdf"]},
   {"prompt":"pull text out of this scanned doc","expected":["pdfText"]},
@@ -7,10 +7,12 @@
   {"prompt":"what is 15% of 2400","expected":["calcPercentageOf"]},
   {"prompt":"convert 5 miles to km","expected":["unitLength"]},
   {"prompt":"generate a uuid","expected":["generateUuid"]},
-  {"prompt":"make a gif from this video","expected":["videoConvert"]},
+  {"prompt":"make a gif from this video","expected":["videoConvert"],"options":[{"format":"gif"}]},
   {"prompt":"how many classes can i skip with 75% attendance","expected":["calcAttendanceTarget"]},
-  {"prompt":"translate this to hindi","expected":["aiTranslate"]},
+  {"prompt":"translate this to hindi","expected":["aiTranslate"],"options":[{"language":"Hindi"}]},
   {"prompt":"summarize this article","expected":["aiSummarize"]},
   {"prompt":"make it smaller","input":"pdfs","expected":["pdfCompress"]},
-  {"prompt":"make it smaller","input":"video","expected":["videoCompress"]}
+  {"prompt":"make it smaller","input":"video","expected":["videoCompress"]},
+  {"prompt":"crop to square, after that compress to 200KB, finally zip it","expected":["imageCrop","imageCompress","zipFiles"],"clauses":["crop to square","compress to 200KB","zip it"],"options":[{"aspect":"1:1"},{"targetKB":200},{}]},
+  {"prompt":"Add watermark 'Red, white and blue', then zip it","expected":["imageWatermark","zipFiles"],"clauses":["Add watermark 'Red, white and blue'","zip it"],"options":[{"text":"Red, white and blue"},{}]}
 ]

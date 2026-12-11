@@ -18,10 +18,10 @@ function buildIndex() {
   return { documents, frequencies, average: documents.reduce((sum, item) => sum + item.length, 0) / documents.length };
 }
 
-export function retrieveTools(prompt: string): ToolId[] {
+export function rankLexical(prompt: string) {
   const { documents, frequencies, average } = index ??= buildIndex();
   const terms = [...new Set(tokenize(prompt))];
-  const ranked = documents.map(({ id, counts, length }) => {
+  return documents.map(({ id, counts, length }) => {
     const score = terms.reduce((sum, term) => {
       const count = counts.get(term) ?? 0;
       if (!count) return sum;
@@ -31,6 +31,10 @@ export function retrieveTools(prompt: string): ToolId[] {
     }, 0);
     return { id, score };
   }).sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
+}
+
+export function retrieveTools(prompt: string): ToolId[] {
+  const ranked = rankLexical(prompt);
   let clauses: string[];
   try { clauses = splitPrompt(prompt); } catch { clauses = [prompt]; }
   const matches = clauses.flatMap((clause) => rankClause(clause, prompt).slice(0, 2).filter(({ score }) => score >= 33).map(({ id }) => id));

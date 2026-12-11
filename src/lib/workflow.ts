@@ -19,7 +19,7 @@ const planSchema = z.strictObject({
 
 export type Step = z.output<typeof stepSchema>;
 export type Plan = z.output<typeof planSchema>;
-export type Source = "ai-local" | "jev" | "regex" | "manual";
+export type Source = "ai-local" | "jev" | "regex" | "semantic" | "manual";
 
 export function hasTool(value: string): value is ToolId {
   return toolIds.some((id) => id === value);

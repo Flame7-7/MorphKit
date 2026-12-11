@@ -8,7 +8,7 @@ export const examples = [
 ] as const;
 
 const quotedText = /"((?:\\.|[^"\\])*)"|‘([^’]*)’|“([^”]*)”|(?<![\p{L}\p{N}])'((?:\\.|[^'\\])*)'/gu;
-const clauseBreak = /[;\n]+|,\s*(?:and\s+)?then\s+|\b(?:and then|then|and)\b|,/gi;
+const clauseBreak = /[;\n]+|,\s*(?:and then|then|after that|finally)\b\s*,?\s*|\b(?:and then|then|after that|finally|and)\b\s*,?|,/gi;
 
 export function splitPrompt(prompt: string): string[] {
   if (prompt.length > MAX_PROMPT) throw new Error("Keep requests under " + MAX_PROMPT + " characters.");
