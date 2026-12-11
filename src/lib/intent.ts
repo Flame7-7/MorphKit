@@ -1,5 +1,6 @@
 import { MAX_PROMPT, MAX_STEPS, parsePlan, type Plan, type Step } from "./workflow";
 import { accepts, toolDetails, toolIds, type Kind, type ToolId } from "./tools";
+import { conversionDirection } from "./conversion-direction";
 
 export const examples = [
   { label: "Images to ZIP", prompt: "Resize images to 1080p, convert to WebP, compress to 75%, then download as a ZIP." },
@@ -9,20 +10,36 @@ export const examples = [
 
 const quotedText = /"((?:\\.|[^"\\])*)"|‘([^’]*)’|“([^”]*)”|(?<![\p{L}\p{N}])'((?:\\.|[^'\\])*)'/gu;
 const clauseBreak = /[;\n]+|,\s*(?:and then|then|after that|finally)\b\s*,?\s*|\b(?:and then|then|after that|finally|and)\b\s*,?|,/gi;
+const subordinate = /^(?:get (?:it|them|this) (?:below|under|down|to)|(?:make|keep|leave) (?:it|them) (?:below|under|at|in|on)|up to|at least|no more|without|unless)\b/i;
+const formatCommand = /^(?:pdfs?|jpe?gs?|pngs?|webp|avif|gif|mp4|webm|csv|json|ya?ml|html|markdown|xml|tsv|mp3|wav)\s+(?:to|into|from)\s+\w/i;
+const verbCommand = /^(?:get rid of|pull text|turn .+? (?:into|to)|how many|what is|put .+? (?:in|into)|make .+? (?:smaller|larger|into)|[\p{L}\p{N}_.-]+\.(?:pdf|png|jpe?g|webp|csv|mp4)\s+(?:to|into|compress|resize))\b/iu;
+
+function startsCommand(fragment: string) {
+  const text = fragment.trim().replace(/^(?:please\s+|could you\s+|can you\s+)+/i, "");
+  if (!text || subordinate.test(text)) return false;
+  if (formatCommand.test(text) || verbCommand.test(text)) return true;
+  const word = /^\p{L}+/u.exec(text)?.[0].toLowerCase();
+  return Boolean(word && commandStarts.has(word) && !/^(?:pdfs?|photos?|images?|videos?|documents?|text|files?|pages?|jpe?gs?|pngs?|webp)$/i.test(word));
+}
 
 export function splitPrompt(prompt: string): string[] {
   if (prompt.length > MAX_PROMPT) throw new Error("Keep requests under " + MAX_PROMPT + " characters.");
   if (/(?:\b(?:and|then)|[;,])\s*$/i.test(prompt)) throw new Error("Finish the last step in the command.");
   if (knownNames.has(tokenize(prompt).join(" "))) return [prompt.trim()];
   const searchable = prompt.replace(quotedText, (value) => "x".repeat(value.length))
+    .replace(/\b\d{1,3}(?:,\d{3})+\b|\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},\s*\d{4}\b/gi,
+      (value) => value.replaceAll(",", "_"))
     .replace(/\b(black|brightness|speed|find)(\s+)and(\s+)(?=white\b|contrast\b|distance\b|replace\b)/gi, "$1$2___$3")
     .replace(/\b(pngs?|jpe?gs?|webp|photos?|images?)(\s+)and(\s+)(?=(?:pngs?|jpe?gs?|webp|photos?|images?)\b)/gi, "$1$2___$3");
   const slices: string[] = [];
   let start = 0;
   for (const match of searchable.matchAll(clauseBreak)) {
-    if (match[0] === ",") {
-      const next = /^\s*(\p{L}+)/u.exec(searchable.slice(match.index + 1))?.[1].toLowerCase();
-      if (!next || !commandStarts.has(next)) continue;
+    const following = searchable.slice(match.index + match[0].length).trim();
+    if (!/^[;\n]/.test(match[0]) && !startsCommand(following)) {
+      if (/\b(?:then|after that|finally)\b/i.test(match[0]) && /^\p{L}/u.test(following) && !subordinate.test(following)) {
+        throw new Error("Couldn’t match the step after the sequencing phrase.");
+      }
+      continue;
     }
     slices.push(prompt.slice(start, match.index));
     start = match.index + match[0].length;
@@ -93,7 +110,8 @@ export function rankClause(clause: string, context = clause, preferred?: Kind): 
   const literal = clause.replace(quotedText, " ").trim();
   const terms = tokenize(literal);
   if (!terms.length || /\b(?:don['’]t|do not|never|instead of)\b/i.test(literal)) return [];
-  const cue = intentCues.find(([, pattern]) => pattern.test(literal))?.[0] ??
+  const conversion = conversionDirection(literal);
+  const cue = conversion ?? intentCues.find(([, pattern]) => pattern.test(literal))?.[0] ??
     (/\b(?:make\b.*\bsmaller|shrink|chhota karo)\b/i.test(literal) ?
       preferred === "pdfs" ? "pdfCompress" : preferred === "video" ? "videoCompress" :
         preferred === "images" || /chhota karo/i.test(literal) ? "imageCompress" : undefined : undefined);
@@ -111,7 +129,7 @@ export function rankClause(clause: string, context = clause, preferred?: Kind): 
     if (attached && !accepts(tool.input, attached)) continue;
     if (tool.exclude?.test(literal)) continue;
     const compatible = available && accepts(tool.input, available);
-    let best = cue === id ? 85 : 0;
+    let best = cue === id ? conversion ? 150 : 85 : 0;
     for (const name of names) {
       if (!name.length) continue;
       const phrase = " " + name.join(" ") + " ";
