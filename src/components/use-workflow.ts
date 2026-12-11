@@ -18,6 +18,7 @@ export function useWorkflow() {
   const [toolProgress, setToolProgress] = useState<{ progress: number; text: string }>();
   const [result, setResult] = useState<ToolResult>();
   const [comparisons, setComparisons] = useState<File[]>([]);
+  const [artifacts, setArtifacts] = useState<{ data: ToolResult; seconds: number }[]>([]);
   const [error, setError] = useState("");
   const [seconds, setSeconds] = useState(0);
   const worker = useRef<Worker | null>(null);
@@ -25,6 +26,7 @@ export function useWorkflow() {
   const mounted = useRef(true);
   const runningRef = useRef(false);
   const start = useRef(0);
+  const stepStart = useRef(0);
 
   useEffect(() => {
     mounted.current = true;
@@ -45,6 +47,7 @@ export function useWorkflow() {
     setToolProgress(undefined);
     setResult(undefined);
     setComparisons([]);
+    setArtifacts([]);
     setError("");
   }
 
@@ -62,7 +65,16 @@ export function useWorkflow() {
   }
 
   function rememberArtifact(data: ToolResult) {
-    if (mounted.current && data.kind === "images") setComparisons(data.files);
+    if (!mounted.current) return;
+    const seconds = (performance.now() - stepStart.current) / 1000;
+    setArtifacts((previous) => [...previous, { data, seconds }]);
+    if (data.kind === "images") setComparisons(data.files);
+  }
+
+  function beginStep(index: number) {
+    stepStart.current = performance.now();
+    setProgress(index);
+    setToolProgress(undefined);
   }
 
   async function run(value: Plan, draft?: ToolData) {
@@ -91,7 +103,7 @@ export function useWorkflow() {
     const runInPage = async () => {
       try {
         const { runWorkflow } = await import("@/lib/runner");
-        const output = await runWorkflow(plan, data, (step) => { if (!controller.signal.aborted && mounted.current) setProgress(step); },
+        const output = await runWorkflow(plan, data, (step) => { if (!controller.signal.aborted && mounted.current) beginStep(step); },
           (artifact) => { if (!controller.signal.aborted) rememberArtifact(artifact); }, {
           signal: controller.signal, generateText: transformLocally,
           onProgress: (report) => { if (!controller.signal.aborted && mounted.current) setToolProgress(report); },
@@ -113,7 +125,7 @@ export function useWorkflow() {
       background.onmessage = (event: MessageEvent<WorkerReply>) => {
         if (controller.signal.aborted) return;
         const reply = event.data;
-        if (reply.type === "progress") setProgress(reply.index);
+        if (reply.type === "progress") beginStep(reply.index);
         else if (reply.type === "artifact") rememberArtifact(reply.artifact);
         else if (reply.type === "result") finish(reply.result);
         else if (reply.type === "error") finish(undefined, reply.message);
@@ -132,5 +144,5 @@ export function useWorkflow() {
     }
   }
 
-  return { run, running, progress, toolProgress, result, comparisons, seconds, error, clearResult };
+  return { run, running, progress, toolProgress, result, comparisons, artifacts, seconds, error, clearResult };
 }

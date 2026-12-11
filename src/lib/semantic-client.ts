@@ -17,7 +17,7 @@ function request(clauses?: string[], signal?: AbortSignal) {
       signal?.removeEventListener("abort", fail);
     };
     function fail() { cleanup(); reject(new Error("Semantic search unavailable.")); }
-    function receive({ data }: MessageEvent<{ id: number; rows?: Candidate[][]; error?: boolean }>) {
+    function receive({ data }: MessageEvent<{ id: number; rows?: Candidate[][]; error?: string }>) {
       if (data.id !== id) return;
       if (data.error) { fail(); return; }
       cleanup();

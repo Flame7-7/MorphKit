@@ -4,12 +4,15 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type
 import { rankClause, splitPrompt, stepFromClause, UncertainCommand } from "@/lib/intent";
 import type { PlannerProgress } from "@/lib/local-planner";
 import { planLocally } from "@/lib/planner-client";
+import { semanticCandidates, warmSemantic } from "@/lib/semantic-client";
+import { matchSemantic } from "@/lib/semantic-plan";
+import { correctedTool, exportCorrections, rememberCorrection } from "./corrections";
 import type { ToolData } from "@/lib/runner";
 import { accepts, acceptsFiles, toolDetails, toolIds, type ToolId } from "@/lib/tools";
 import { MAX_BYTES, MAX_FILES, MAX_PROMPT, MAX_TEXT, parsePlan, type Plan, type Source } from "@/lib/workflow";
 import { splitTextPair } from "@/tools/types";
 import { commandSuggestions } from "./command-discovery";
-import { FileThumbnail, MediaPreview } from "./media-preview";
+import { AttachmentThumbnail, Comparison, FileThumbnail, MediaPreview } from "./media-preview";
 import { ColorOutput, CopyResult, FileResult, PdfStrip, TextCount, TextOutput } from "./live-result";
 import { confident, hasInput, inlineIntent, needsRun, readyCommand } from "./card-intent";
 import { MorphCard, useIdleSentence } from "./sentence-chrome";
@@ -25,6 +28,14 @@ import { MostUsed, useMostUsed, WorkspaceFooter, WorkspaceNavigation } from "./w
 
 type Match = { command: string; plan: Plan; source: Source };
 type Notice = { text: string; error?: boolean };
+
+function needsSmartPlan(command: string, input?: Parameters<typeof scoreSentence>[1]) {
+  try {
+    if (splitPrompt(command).length < 2) return false;
+  } catch { return false; }
+  try { return !confident(command, scoreSentence(command, input), input); }
+  catch { return true; }
+}
 
 export function MorphKit({ initialTool: requestedTool, initialCommand = "", initialFiles, activate }: {
   initialTool?: ToolId;
@@ -47,6 +58,16 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
   const [plannerProgress, setPlannerProgress] = useState<PlannerProgress>();
   const [notice, setNotice] = useState<Notice>();
   const [unmatched, setUnmatched] = useState("");
+  const [searchState, setSearchState] = useState<"idle" | "loading" | "ready">("idle");
+  const [semanticChoices, setSemanticChoices] = useState<{ query: string; ids: ToolId[] }>();
+  useEffect(() => {
+    let stale = false;
+    const timer = setTimeout(() => {
+      setSearchState("loading");
+      void warmSemantic().then((ready) => { if (!stale) setSearchState(ready ? "ready" : "idle"); });
+    }, 3200);
+    return () => { stale = true; clearTimeout(timer); };
+  }, []);
   const [lookup, setLookup] = useState("");
   const [browse, setBrowse] = useState(false);
   const [highlight, setHighlight] = useState(0);
@@ -57,6 +78,7 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
   const [dragging, setDragging] = useState(false);
   const [debug, setDebug] = useState(false);
   const [activeStep, setActiveStep] = useState(0);
+  const [previewStep, setPreviewStep] = useState<number>();
   const { shortcuts, record } = useMostUsed();
   const lastUsedTool = useRef<{ id: ToolId; revision: number } | undefined>(undefined);
   const [expandedText, setExpandedText] = useState(false);
@@ -131,6 +153,9 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
       ...commandSuggestions(query).filter(({ score }) => score >= 4).map(({ tool }) => tool)])].slice(0, 6);
   }, [browse, query, lookup, proposing, plan, inputKind, fileChoices, unmatched]);
 
+  const visibleAlternatives = !browse && !plan && semanticChoices?.query === query && semanticChoices.ids.length
+    ? semanticChoices.ids : alternatives;
+
   const runLive = useEffectEvent((current: Plan, data?: ToolData) => { void now.run(current, data); });
   useEffect(() => {
     if (!plan || manualRun || !hasInput(plan, liveDraft)) return;
@@ -147,12 +172,20 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
     const timer = window.setTimeout(() => {
       setLookup(query);
       const valid = () => !abort.signal.aborted && revision.current === current && pinned.current !== query;
+      const correction = correctedTool(query);
+      if (correction && valid() && (!inputKind || accepts(toolDetails(correction).input, inputKind))) {
+        try {
+          const corrected = parsePlan({ steps: [stepFromClause(correction, query)] });
+          setMatch({ command: query, plan: corrected, source: "manual" });
+          return;
+        } catch { /* Fall through if the saved tool's fields have changed. */ }
+      }
       if (inline && valid()) {
         setMatch({ command: query, plan: inline.plan, source: "regex" });
         return;
       }
       const task = queue.current.then(async () => {
-        if (!valid() || !useLocalModel) return;
+        if (!valid() || !useLocalModel || !needsSmartPlan(query, inputKind)) return;
         return planLocally(query, abort.signal, (report) => { if (valid()) updatePlannerProgress(report); }).catch(() => undefined);
       });
       queue.current = task;
@@ -165,12 +198,21 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
             const parsed = scoreSentence(query, inputKind);
             if (confident(query, parsed, inputKind)) setMatch({ command: query, plan: restoreFields(parsed, query), source: "regex" });
           } catch { /* Keep suggestions available. */ }
+          if (searchState === "ready") {
+            void (async () => {
+              const rows = await semanticCandidates(splitPrompt(query), abort.signal);
+              if (!rows || !valid() || pending.current) return;
+              const semantic = matchSemantic(query, rows, inputKind);
+              if (semantic.plan) setMatch({ command: query, plan: restoreFields(semantic.plan, query), source: "semantic" });
+              else setSemanticChoices({ query, ids: semantic.alternatives.map(({ id }) => id) });
+            })().catch(() => undefined);
+          }
         }
         setPlannerProgress(undefined);
       });
     }, timing.current.delay);
     return () => { clearTimeout(timer); abort.abort(); };
-  }, [query, inputKind, useLocalModel, fileChoices, inline, browse]);
+  }, [query, inputKind, useLocalModel, fileChoices, inline, browse, searchState]);
 
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
@@ -227,6 +269,7 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
     setLookup("");
     setMatch(undefined);
     setActiveStep(0);
+    setPreviewStep(undefined);
     setFileChoices([]);
     cancelPlanning();
     proposed.current?.abort();
@@ -249,8 +292,11 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
     now.clearResult();
   }
 
-  async function chooseTool(id: ToolId) {
+  async function chooseTool(id: ToolId, correction = false) {
     if (!toolIds.includes(id)) return;
+    if (correction && query && !fileChoices.length) {
+      try { if (splitPrompt(query).length === 1) rememberCorrection(query, id); } catch { /* Only save complete clauses. */ }
+    }
     setCommand("");
     setBrowse(false);
     remember(id);
@@ -404,7 +450,7 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
     try {
       let resolved = active;
       if (pinned.current !== query && resolved?.source !== "ai-local") {
-        if (useLocalModel) {
+        if (useLocalModel && needsSmartPlan(query, draft?.kind)) {
           const existing = local.current?.command === query ? local.current.task
             : planLocally(query, request.signal, setPlannerProgress).catch(() => undefined);
           const planned = await existing;
@@ -461,15 +507,15 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
 
   function editorKey(event: ReactKeyboardEvent<HTMLDivElement>) {
     if (event.key === "Escape") { event.preventDefault(); reset(); return; }
-    if ((event.key === "ArrowDown" || event.key === "ArrowUp") && alternatives.length) {
+    if ((event.key === "ArrowDown" || event.key === "ArrowUp") && visibleAlternatives.length) {
       event.preventDefault();
       const direction = event.key === "ArrowDown" ? 1 : -1;
-      setHighlight((current) => current < 0 ? (direction === 1 ? 0 : alternatives.length - 1)
-        : (current + direction + alternatives.length) % alternatives.length);
+      setHighlight((current) => current < 0 ? (direction === 1 ? 0 : visibleAlternatives.length - 1)
+        : (current + direction + visibleAlternatives.length) % visibleAlternatives.length);
     }
     if (event.key === "Enter") {
       event.preventDefault();
-      if (alternatives[highlight]) chooseTool(alternatives[highlight]);
+      if (visibleAlternatives[highlight]) chooseTool(visibleAlternatives[highlight], true);
       else if (!manualRun && output) void navigator.clipboard.writeText(output).catch(() => undefined);
       else if (manualRun || !plan && readyCommand(query)) void submit();
     }
@@ -526,6 +572,7 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
     })}
   </div>);
   const fileResult = now.result?.kind === "text" ? undefined : now.result;
+  const intermediate = previewStep === undefined ? undefined : now.artifacts[previewStep]?.data;
 
   return <main className="sentence-page" data-dragging={dragging || undefined}
     onFocusCapture={(event) => { if (event.target === editor.current) setFocused(true); }}
@@ -555,7 +602,7 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
           <span style={{ transform: "scaleX(" + plannerProgress.progress + ")" }} /></div>}
         {browse && <ToolPalette onClose={() => { setBrowse(false); focusEditor(); }} onChoose={chooseTool} recents={recents} settings={settings} />}
         <div className="command-row" hidden={browse}><SentenceEditor editor={editor} text={prompt} nodes={nodes} idle={idle} maxLength={MAX_PROMPT}
-          activeDescendant={alternatives[highlight] ? "alternative-" + highlight : undefined}
+          activeDescendant={visibleAlternatives[highlight] ? "alternative-" + highlight : undefined}
           progress={progress} history={history} snapshot={active} onEdit={(value, restored, pasted) => {
             editCommand(value, pasted);
             if (restored) pin(value, restored.plan, restored.source);
@@ -566,7 +613,10 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
               disabled={busy} aria-expanded={files.length ? fileMenu : undefined} data-inferred={!node.source || undefined}
               onClick={() => files.length ? setFileMenu(!fileMenu) : picker.current?.click()}
               onKeyDown={(event) => { if (event.key === "Escape") { setFileMenu(false); focusEditor(); } }}>
-              {fileLabel(fileKind, files)}</button> : null} />
+              {files[0] && <AttachmentThumbnail key={files[0].name + files[0].lastModified} file={files[0]} />}
+              <span>{fileLabel(fileKind, files).replace(/^\[|\]$/g, "")}</span>
+              {files.length > 0 && <small aria-hidden="true">{Math.max(1, Math.round(files.reduce((sum, file) => sum + file.size, 0) / 1000))} KB</small>}
+            </button> : null} />
         </div>
         {!browse && plan && first && <section className="sentence-controls" aria-label="Workflow">
           {(stepTool && stepTool.beta || stepId === "imageUpscale2x") && <p className="quiet-status">
@@ -575,10 +625,27 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
             transform: "scaleX(" + (plannerProgress?.progress ?? (now.progress + (now.toolProgress?.progress ?? .15)) / plan.steps.length) + ")",
           }} /></div>}
           {plan.steps.length > 1 && <ol className="pipeline" aria-label="Workflow steps">
-            {plan.steps.map(({ tool }, index) => <li key={index} aria-current={(now.running ? now.progress : activeStep) === index ? "step" : undefined}>
-              <button type="button" className="quiet" aria-expanded={activeStep === index} onClick={() => setActiveStep(index)}>{toolDetails(tool).title}</button>
-            </li>)}
+            {plan.steps.map(({ tool }, index) => {
+              const done = now.artifacts[index];
+              const status = done ? "Done · " + done.seconds.toFixed(2) + " s" :
+                now.running && now.progress === index ? "Running" :
+                  now.error && now.progress === index ? "Failed · " + now.error : "Pending";
+              return <li key={index} aria-current={(now.running ? now.progress : activeStep) === index ? "step" : undefined}>
+                <button type="button" className="quiet" aria-label={toolDetails(tool).title} aria-description={status}
+                  aria-expanded={activeStep === index} onClick={() => {
+                    setActiveStep(index);
+                    setPreviewStep(done && previewStep !== index ? index : undefined);
+                  }}>{toolDetails(tool).title}</button>
+                <small>{status}</small>
+              </li>;
+            })}
           </ol>}
+          {intermediate?.kind === "text" && <TextOutput value={intermediate.text} />}
+          {intermediate?.kind === "images" && intermediate.files[0] && (files[0]?.type.startsWith("image/")
+            ? <Comparison before={files[0]} after={intermediate.files[0]} />
+            : <FileThumbnail file={intermediate.files[0]} />)}
+          {(intermediate?.kind === "video" || intermediate?.kind === "audio") && intermediate.files[0] &&
+            <MediaPreview file={intermediate.files[0]} kind={intermediate.kind} />}
           {fileKind && <input ref={picker} className="sr-only" type="file" tabIndex={-1} aria-label="Select files"
             accept={acceptsFiles[fileKind]} multiple onChange={(event) => {
               void attach(Array.from(event.target.files ?? [])); event.target.value = "";
@@ -642,11 +709,12 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
             <button type="button" className="quiet" onClick={() => void now.run(plan, liveDraft)}>Regenerate</button>}
           {output && (mode === "textPair" || fileKind) && <TextOutput value={output} />}
           {!fileKind && toolOptions}
-          {manualRun && <div className="command-actions">
+          {manualRun && !now.result && <div className="command-actions">
             <button type="button" className="primary" disabled={busy || proposing}
               aria-label={useJev && !now.running ? "Ask Jev" : plan.steps.length > 1 ? "Run workflow" : "Run tool"}
               onClick={() => void submit()}>{now.running ? "Running…" : planning ? "Planning…" : "Run"}</button>
           </div>}
+          {manualRun && now.result && <button type="button" className="quiet rerun" onClick={() => void now.run(plan, liveDraft)}>Run again</button>}
           {debug && active && <small className="source-label">{active.source}</small>}
           {output && <span className="sr-only" role="status">Result ready.</span>}
           {plannerProgress && <p className="quiet-status" role="status">Planning on this device…</p>}
@@ -656,17 +724,18 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
         </section>}
         <span className="sr-only" role="status">{plan ? plan.steps.map(({ tool }) => toolDetails(tool).title).join(", ") +
           ". " + nodes.filter(({ type }) => type === "field" || type === "files").length + " editable tokens." : ""}</span>
-        {alternatives.length > 0 && <ul className="command-suggestions" id="command-suggestions" role="listbox" aria-label="Command suggestions">
-          {alternatives.map((id, index) => {
+        {visibleAlternatives.length > 0 && <ul className="command-suggestions" id="command-suggestions" role="listbox" aria-label="Command suggestions">
+          {visibleAlternatives.map((id, index) => {
             const tool = toolDetails(id);
             return <li key={id} role="option" id={"alternative-" + index} aria-selected={highlight === index}>
-              <button type="button" tabIndex={-1} onPointerMove={() => setHighlight(index)} onClick={() => void chooseTool(id)}>
+              <button type="button" tabIndex={-1} onPointerMove={() => setHighlight(index)} onClick={() => void chooseTool(id, true)}>
                 <span>{tool.title}</span><small>{tool.category}</small>
               </button>
             </li>;
           })}
         </ul>}
-        {!browse && !plan && query && unmatched === query && <div className="bar-message command-actions">
+        {!browse && !plan && searchState === "loading" && <p className="bar-message" role="status">Loading search · 23 MB</p>}
+        {!browse && !plan && query && (unmatched === query || semanticChoices?.query === query) && <div className="bar-message command-actions">
           <span role="status">No match. Closest tools are shown above.</span>
           <button type="button" className="quiet" onClick={() => setBrowse(true)}>Browse tools</button>
         </div>}
@@ -686,6 +755,6 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
       {!browse && !query && <MostUsed shortcuts={shortcuts} onChoose={(id) => void chooseTool(id)} />}
     </section>
     </div>
-    <WorkspaceFooter />
+    <WorkspaceFooter menu={<details><summary>Corrections</summary><button type="button" className="quiet" onClick={exportCorrections}>Export my corrections</button></details>} />
   </main>;
 }

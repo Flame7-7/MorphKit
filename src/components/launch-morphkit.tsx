@@ -47,8 +47,11 @@ export function LaunchMorphKit({ tool }: { tool?: StarterTool }) {
       window.setTimeout(() => {
         void navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => undefined);
       }, 1000) : undefined;
+    const search = window.setTimeout(() => {
+      void import("@/lib/semantic-client").then(({ warmSemantic }) => warmSemantic()).catch(() => undefined);
+    }, 3200);
     window.addEventListener("keydown", shortcut);
-    return () => { clearTimeout(offline); window.removeEventListener("keydown", shortcut); };
+    return () => { clearTimeout(search); clearTimeout(offline); window.removeEventListener("keydown", shortcut); };
   }, [tool]);
 
   useEffect(() => {

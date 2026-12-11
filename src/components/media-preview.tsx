@@ -18,6 +18,36 @@ export function FileThumbnail({ file }: { file: File }) {
   return url && !failed ? <img className="file-thumbnail" src={url} alt="" onError={() => setFailed(true)} /> : null;
 }
 
+export function AttachmentThumbnail({ file }: { file: File }) {
+  const url = useFileUrl(file);
+  const [pdf, setPdf] = useState<string>();
+  useEffect(() => {
+    if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) return;
+    let stale = false;
+    void (async () => {
+      const moduleUrl = new URL("/runtime/pdf/pdf.min.mjs", location.href).href;
+      const library = await import(/* webpackIgnore: true */ moduleUrl) as typeof import("pdfjs-dist");
+      library.GlobalWorkerOptions.workerSrc = "/runtime/pdf/pdf.worker.min.mjs";
+      const task = library.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false });
+      try {
+        const page = await (await task.promise).getPage(1);
+        const native = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({ scale: 48 / Math.max(native.width, native.height) });
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.ceil(viewport.width);
+        canvas.height = Math.ceil(viewport.height);
+        await page.render({ canvas, viewport }).promise;
+        if (!stale) setPdf(canvas.toDataURL());
+      } finally { await task.destroy(); }
+    })().catch(() => undefined);
+    return () => { stale = true; };
+  }, [file]);
+  if (file.type.startsWith("image/")) return <FileThumbnail file={file} />;
+  if (file.type.startsWith("video/")) return <video className="file-thumbnail" src={url} preload="metadata" muted aria-hidden="true" />;
+  if (pdf) return <img className="file-thumbnail" src={pdf} alt="" />;
+  return <span className="file-thumbnail attachment-symbol" aria-hidden="true">{file.type.startsWith("audio/") ? "♫" : "▤"}</span>;
+}
+
 export function Comparison({ before, after }: { before: File; after: File }) {
   const original = useFileUrl(before);
   const result = useFileUrl(after);

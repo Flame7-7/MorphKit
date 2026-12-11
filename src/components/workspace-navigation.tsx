@@ -63,9 +63,10 @@ export function WorkspaceNavigation({ onBrowse, expanded }: { onBrowse: () => vo
     </header>;
 }
 
-export function WorkspaceFooter() {
+export function WorkspaceFooter({ menu }: { menu?: React.ReactNode }) {
   const coffee = coffeeUrl();
-  return coffee && <footer className="workspace-footer">
-    <a href={coffee} target="_blank" rel="noopener noreferrer">Buy me a coffee</a>
+  return (coffee || menu) && <footer className="workspace-footer">
+    {menu}
+    {coffee && <a href={coffee} target="_blank" rel="noopener noreferrer">Buy me a coffee</a>}
   </footer>;
 }

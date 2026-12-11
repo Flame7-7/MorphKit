@@ -145,7 +145,7 @@ test("an old planner reply cannot reopen the image card after an edit", async ({
   });
   await page.goto("/");
   const editor = page.getByRole("textbox", { name: "Describe a task" });
-  await editor.fill("resize photos to 640px");
+  await editor.fill("give these six hundred and forty pixels across, then zip it");
   await page.getByRole("button", { name: "Download", exact: true }).click();
   await expect(page.locator("body")).toHaveAttribute("data-plan-started", "true");
   await editor.fill("remind me");
@@ -194,7 +194,7 @@ test("the local LLM stub handles language beyond the regex and marks its source"
   await page.goto("/");
   await showDebug(page);
   const command = page.getByRole("textbox", { name: "Describe a task" });
-  await command.fill("Give this picture a horizontal extent of six hundred and forty pixels");
+  await command.fill("Give this picture a horizontal extent of six hundred and forty pixels, then zip it");
   expect(await page.locator("body").getAttribute("data-planner-prepare")).toBeNull();
   await page.getByRole("button", { name: "Download", exact: true }).click();
   await expect(page.locator("body")).toHaveAttribute("data-planner-prepare", "download");
@@ -214,6 +214,30 @@ test("declining the model download persists and the local scoring parser stays l
   await expect(page.getByRole("textbox", { name: "Input text" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Not now", exact: true })).toHaveCount(0);
   await expect(page.locator("body")).not.toHaveAttribute("data-planner-prepare");
+});
+
+test("the bundled sentence model initializes and embeds a clause in a real worker", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.Worker = new Proxy(window.Worker, {
+      construct(target, args, constructor) {
+        const worker: Worker = Reflect.construct(target, args, constructor);
+        if ((args[1] as WorkerOptions | undefined)?.name === "morphkit-semantic") {
+          worker.addEventListener("message", ({ data }) => {
+            if (data.error) document.body.dataset.searchReady = data.error;
+            if (data.ready) {
+              document.body.dataset.searchReady = "true";
+              worker.postMessage({ id: -1, clauses: ["make the background transparent"] });
+            }
+            if (data.id === -1 && data.rows?.[0]?.length > 0) document.body.dataset.searchRanked = "true";
+          });
+        }
+        return worker;
+      },
+    });
+  });
+  await page.goto("/");
+  await expect(page.locator("body")).toHaveAttribute("data-search-ready", "true", { timeout: 30_000 });
+  await expect(page.locator("body")).toHaveAttribute("data-search-ranked", "true");
 });
 
 test("cancelling an in-progress model download terminates the worker", async ({ page }) => {
@@ -382,7 +406,7 @@ test("desktop command morphs into a working image pipeline and downloads a real 
   await expect(surface.getByRole("list", { name: "Workflow steps" })).toBeVisible();
   await expect(command).toBeFocused();
   expect(await surface.evaluate((node: HTMLElement) => node.offsetWidth)).toBe(idleWidth);
-  await expect(surface.getByRole("button", { name: "[source.png]", exact: true })).toBeVisible();
+  await expect(surface.getByRole("button", { name: "source.png", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Width in pixels", exact: true })).toHaveText("24 px");
   await page.getByRole("button", { name: "Compress images", exact: true }).click();
   await expect(page.getByRole("button", { name: "Quality (%)", exact: true })).toHaveText("65%");
@@ -821,7 +845,7 @@ test("resize parameters are inline, scrubbable, editable and applied on Enter", 
   await page.getByRole("button", { name: "Convert images", exact: true }).click();
   await page.getByRole("button", { name: "PNG", exact: true }).click();
   await page.getByLabel("Select files").setInputFiles(await fixtureImage(page));
-  await expect(editor.getByRole("button", { name: "[source.png]" })).toBeVisible();
+  await expect(editor.getByRole("button", { name: "source.png" })).toBeVisible();
   const receipt = page.getByRole("region", { name: "Result" });
   await expect(receipt).toContainText(/never left this device/i);
   const image = receipt.getByRole("img", { name: "source.png" });
@@ -841,7 +865,7 @@ test("dropping a photo outside the editor proposes a sentence and fills its slot
   const editor = page.getByRole("textbox", { name: "Describe a task" });
   await expect(editor).toContainText("Resize, convert or remove background?");
   await page.getByRole("option", { name: /^Convert images/ }).getByRole("button").click();
-  await expect(editor.getByRole("button", { name: "[dropped.png]" })).toBeVisible();
+  await expect(editor.getByRole("button", { name: "dropped.png" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Download dropped.webp" })).toBeVisible();
 });
 

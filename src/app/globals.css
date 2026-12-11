@@ -44,6 +44,8 @@ small,.quiet,.quiet-status { color: var(--muted); }
 .most-used button:hover,.all-tools:hover,.workspace-footer a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .workspace-footer { align-self: flex-end; padding: 8px clamp(16px, 4vw, 44px) max(14px, env(safe-area-inset-bottom)); color: var(--muted); }
 .workspace-footer a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+.workspace-footer details { display: inline-block; margin-inline-end: 16px; }
+.rerun { text-decoration: underline; text-underline-offset: 3px; }
 .size-saved { color: var(--success); }
 .model-download { position: relative; }
 .model-download button { text-decoration: underline; text-underline-offset: 3px; }
@@ -54,6 +56,7 @@ small,.quiet,.quiet-status { color: var(--muted); }
 .editor-frame { position: relative; display: grid; align-items: center; flex: 1; min-width: 0; font: 400 20px/28px var(--font); }
 .sentence-editor,.idle-sentence { grid-area: 1/1; min-width: 0; white-space: pre; overflow: hidden; }
 .sentence-editor { position: relative; min-height: 28px; outline: 0; overflow-x: auto; scrollbar-width: none; }
+.sentence-editor { mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent); padding-inline-end: 16px; }
 .idle-sentence { color: var(--muted); pointer-events: none; text-overflow: ellipsis; }
 .step-connector { color: var(--muted); }
 .sentence-token { display: inline-flex; align-items: center; vertical-align: baseline; max-width: 100%; min-height: 28px; padding: 2px 6px; font: 400 14px/20px var(--font); }
@@ -61,7 +64,9 @@ small,.quiet,.quiet-status { color: var(--muted); }
 .sentence-token[data-number] { cursor: ew-resize; touch-action: pan-y; }
 .token-input,select.sentence-token { field-sizing: content; }
 .token-input { min-width: 5ch; }
-.file-token { overflow: hidden; border-color: transparent; background: transparent; text-decoration: underline; text-underline-offset: 3px; }
+.file-token { overflow: hidden; border-color: transparent; background: var(--hover); gap: 6px; color: var(--muted); }
+.file-token .file-thumbnail { width: 24px; height: 24px; object-fit: cover; }
+.attachment-symbol { display: inline-grid; place-items: center; }
 .file-thumbnail { width: 42px; height: 42px; border-radius: 4px; object-fit: cover; }
 .sentence-page[data-dragging] .morph-card,.sentence-page[data-dragging] .file-well { outline: 1px dashed var(--focus); outline-offset: 2px; }
 .command-suggestions { border-top: 1px solid var(--line); padding-block: 4px; }

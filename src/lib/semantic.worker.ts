@@ -8,7 +8,8 @@ async function initialize() {
     wasm.wasmPaths = new URL("/runtime/ort/", self.location.href).href;
   }
   env.allowRemoteModels = false;
-  env.localModelPath = "/search/models/";
+  env.allowLocalModels = true;
+  env.localModelPath = new URL("/search/models/", self.location.href).href;
   env.useBrowserCache = true;
   const [info, bytes] = await Promise.all([fetch("/search/index.json"), fetch("/search/index.i8")]);
   if (!info.ok || !bytes.ok) throw new Error("Search index unavailable.");
@@ -31,7 +32,7 @@ self.onmessage = async ({ data }: MessageEvent<{ id: number; clauses?: string[] 
       return scoreEmbeddings(values.subarray(start, start + metadata.dimensions), vectors, metadata);
     });
     self.postMessage({ id: data.id, rows });
-  } catch {
-    self.postMessage({ id: data.id, error: true });
+  } catch (failure) {
+    self.postMessage({ id: data.id, error: failure instanceof Error ? failure.message : "Search worker unavailable." });
   }
 };
