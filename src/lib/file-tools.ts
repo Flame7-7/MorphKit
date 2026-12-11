@@ -1,5 +1,6 @@
-import { degrees, PDFDocument } from "pdf-lib";
+import { concatTransformationMatrix, degrees, PDFDocument, popGraphicsState, pushGraphicsState } from "pdf-lib";
 import { zipSync } from "fflate";
+import { imageOrientation, orientationMatrix } from "./image-orientation";
 import { fileStem, renderImage } from "./image-tools";
 import { parsePages, type Step } from "./workflow";
 
@@ -30,12 +31,18 @@ export async function runPdf(step: Step, files: File[]) {
   if (step.tool === "imagesToPdf") {
     const output = await PDFDocument.create();
     for (const file of files) {
-      const png = await renderImage(file, { tool: "imageConvert", options: { format: "png" } });
-      const image = await output.embedPng(await png.arrayBuffer());
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const jpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+      const png = [137, 80, 78, 71, 13, 10, 26, 10].every((byte, index) => bytes[index] === byte);
+      const orientation = jpeg || png ? imageOrientation(bytes, jpeg) : 1;
+      const image = jpeg ? await output.embedJpg(bytes) : await output.embedPng(png ? bytes :
+        await (await renderImage(file, { tool: "imageConvert", options: { format: "png" } })).arrayBuffer());
       const fit = Math.min(1, 1440 / Math.max(image.width, image.height));
       const { width, height } = image.scale(fit);
-      const page = output.addPage([width, height]);
-      page.drawImage(image, { width, height });
+      const page = output.addPage(orientation >= 5 ? [height, width] : [width, height]);
+      page.pushOperators(pushGraphicsState(), concatTransformationMatrix(...orientationMatrix(orientation, width, height)));
+      page.drawImage(image, { x: 0, y: 0, width, height });
+      page.pushOperators(popGraphicsState());
     }
     return [await pdfFile(output, "images.pdf")];
   }
