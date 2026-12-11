@@ -37,6 +37,9 @@ async function main() {
       scoreEmbeddings(data.subarray(i * info.dimensions, (i + 1) * info.dimensions), index, info)));
   }
   await embed.dispose();
+  const reranker = process.argv.includes("--reranker") ? await (await import("./eval-reranker")).loadReranker() : undefined;
+  let rerankedOne = 0;
+  let rerankedThree = 0;
   const categories = new Map<string, number[]>();
   const pairs = new Map<string, number>();
   const misses: { prompt: string; expected: string[]; got: string[]; reason: string; suggestions: string[]; loss: number }[] = [];
@@ -68,6 +71,12 @@ async function main() {
     try { regexPlan = classifyLocal(row.prompt, row.input); } catch { /* No match. */ }
     const matches = (items: Candidate[][], k: number) => items.length === row.expected.length &&
       items.every((items, j) => items.slice(0, k).some(({ id }) => id === row.expected[j]));
+    if (reranker) {
+      const reranked = [];
+      for (const [j, clause] of clauses.entries()) reranked.push(await reranker.rank(clause, fused[j]));
+      rerankedOne += Number(matches(reranked, 1));
+      rerankedThree += Number(matches(reranked, 3));
+    }
     const exact = (ids?: string[]) => ids?.join() === row.expected.join();
     const got = plan?.steps.map(({ tool }) => tool) ?? [];
     let fullPlan = exact(got);
@@ -121,6 +130,10 @@ async function main() {
   console.log("Labeled fields by tool", JSON.stringify(Object.fromEntries(fields)));
   console.log("Single-clause selection", JSON.stringify(single));
   console.log("Decision and suggestion counts", JSON.stringify(product));
+  if (reranker) {
+    await reranker.dispose();
+    console.log("Cross-encoder top 1/top 3", rerankedOne, rerankedThree, "/", cases.length);
+  }
   if (!process.argv.includes("--summary")) {
     console.log("Confusions", JSON.stringify([...pairs].sort((a, b) => b[1] - a[1]).slice(0, 30)));
     console.log("Worst misses", JSON.stringify(misses.sort((a, b) => b.loss - a.loss).slice(0, 30), null, 2));

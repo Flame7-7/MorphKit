@@ -2,6 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { env, pipeline } from "@huggingface/transformers";
 import { toolIds, toolDetails } from "../src/lib/tools.ts";
+import { paraphraseCorpus } from "./paraphrases.mjs";
 
 const output = process.argv[2] ?? "public/search";
 const model = process.argv[3] ?? "Xenova/all-MiniLM-L6-v2";
@@ -13,6 +14,9 @@ const corpus = toolIds.flatMap((id) => {
   return [...new Set([title, ...aliases, ...examples.map(({ prompt }) => prompt), title + ". " + description])]
     .map((text) => ({ id, text }));
 });
+if (process.argv.includes("--paraphrases") || process.argv.includes("--generate-paraphrases")) {
+  corpus.push(...await paraphraseCorpus(embed, pooling, process.argv.includes("--generate-paraphrases")));
+}
 const batches = [];
 let dimensions = 0;
 for (let i = 0; i < corpus.length; i += 24) {

@@ -18,6 +18,7 @@
     "build:registry": "node scripts/build-registry.mjs",
     "build:embeddings": "node --import tsx scripts/build-embeddings.mjs",
     "eval:semantic": "tsx scripts/eval-semantic.ts",
+    "bench:human": "node --import tsx scripts/human-bench.mjs",
     "eval:parser": "tsx scripts/eval-parser.ts",
     "eval:parser:heldout": "tsx scripts/eval-parser-heldout.ts",
     "check:bundle": "node scripts/check-bundle.mjs"
