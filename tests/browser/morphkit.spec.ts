@@ -51,6 +51,12 @@ async function showDebug(page: Page) {
   await page.keyboard.press("Escape");
 }
 
+async function offerSmartMode(page: Page) {
+  await openTools(page);
+  await page.getByText("Local mode", { exact: true }).click();
+  await page.getByRole("button", { name: "Set up experimental Smart mode" }).click();
+}
+
 test("image command morphs, processes a dropped image and downloads WebP without Run", async ({ page }) => {
   await page.goto("/");
   const editor = page.getByRole("textbox", { name: "Describe a task" });
@@ -144,6 +150,7 @@ test("an old planner reply cannot reopen the image card after an edit", async ({
     });
   });
   await page.goto("/");
+  await offerSmartMode(page);
   const editor = page.getByRole("textbox", { name: "Describe a task" });
   await editor.fill("give these six hundred and forty pixels across, then zip it");
   await page.getByRole("button", { name: "Download", exact: true }).click();
@@ -193,6 +200,7 @@ test("the 56px Inter command bar keeps results inside it and records tool use", 
 test("the local LLM stub handles language beyond the regex and marks its source", async ({ page }) => {
   await page.goto("/");
   await showDebug(page);
+  await offerSmartMode(page);
   const command = page.getByRole("textbox", { name: "Describe a task" });
   await command.fill("Give this picture a horizontal extent of six hundred and forty pixels, then zip it");
   expect(await page.locator("body").getAttribute("data-planner-prepare")).toBeNull();
@@ -208,6 +216,8 @@ test("declining the model download persists and the local scoring parser stays l
   await command.fill("Format JSON");
   await expect(page.getByRole("textbox", { name: "Input text" })).toBeVisible();
   await expect(page.locator("body")).not.toHaveAttribute("data-planner-prepare");
+  await expect(page.getByRole("button", { name: "Not now", exact: true })).toHaveCount(0);
+  await offerSmartMode(page);
   await page.getByRole("button", { name: "Not now", exact: true }).click();
   await page.reload();
   await command.fill("how many words is this");
@@ -259,6 +269,7 @@ test("cancelling an in-progress model download terminates the worker", async ({ 
     });
   });
   await page.goto("/");
+  await offerSmartMode(page);
   await page.getByRole("textbox", { name: "Describe a task" }).fill("Format JSON");
   await page.getByRole("button", { name: "Download", exact: true }).click();
   await expect(page.getByText("Downloading browser model · 42%")).toBeVisible();

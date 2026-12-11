@@ -110,6 +110,27 @@ export function FileResult({ result, inputs, comparisons, controls, jev, plan }:
   const before = inputs.reduce((sum, file) => sum + file.size, 0);
   const after = result?.files.reduce((sum, file) => sum + file.size, 0) ?? 0;
   const tracksSize = plan.steps.some(({ tool }) => /compress|resize|optimize/i.test(tool));
+  const opaqueOutput = result?.kind === "images" && result.files.some(({ type }) => type === "image/jpeg" || type === "image/bmp");
+  const [hasAlpha, setHasAlpha] = useState(false);
+  useEffect(() => {
+    setHasAlpha(false);
+    const source = inputs[0];
+    if (!opaqueOutput || !source || (!source.type.startsWith("image/") && !/\.(png|webp|avif|gif)$/i.test(source.name))) return;
+    let stale = false;
+    void createImageBitmap(source).then((bitmap) => {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.min(256, bitmap.width);
+        canvas.height = Math.min(256, bitmap.height);
+        const context = canvas.getContext("2d");
+        if (!context || stale) return;
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+        setHasAlpha(pixels.some((value, index) => index % 4 === 3 && value < 255));
+      } finally { bitmap.close(); }
+    }).catch(() => undefined);
+    return () => { stale = true; };
+  }, [inputs[0], opaqueOutput]);
   async function zip(files: File[]) {
     setZipping(true);
     setError("");
@@ -134,6 +155,8 @@ export function FileResult({ result, inputs, comparisons, controls, jev, plan }:
     {(result?.kind === "video" || result?.kind === "audio") && result.files[0] &&
       <MediaPreview key={result.files[0].name + result.files[0].lastModified} file={result.files[0]} kind={result.kind} />}
     {controls}
+    {opaqueOutput && (hasAlpha || plan.steps.some(({ tool }) => tool === "imageBackground")) &&
+      <p className="quiet-status">Download PNG by choosing PNG as the output format to keep transparency.</p>}
     {result && <div className="result-actions"><ResultSize before={before} after={after}
       source={formatLabel(inputs)} target={formatLabel(result.files)} tracksSize={tracksSize} />
       {result.files.length === 1 ? <Download file={result.files[0]} /> : result.files.length > 1 &&

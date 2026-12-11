@@ -40,6 +40,8 @@ export const parseOptions = {
     const options: Options = {};
     const match = /\b(?:to|as)\s+(?:a\s+)?(png|jpe?g|webp|avif)\b/i.exec(clause) ?? /\b(png|jpe?g|webp|avif)\s*$/i.exec(clause);
     if (match) options.format = match[1].toLowerCase().replace("jpg", "jpeg");
+    const quality = /\b(\d{1,3})\s*%\s*quality\b|\bquality\s*(?:of\s*|=\s*)?(\d{1,3})\b/i.exec(clause);
+    if (quality) options.quality = Number(quality[1] ?? quality[2]);
     return options;
   },
   imageCompress(clause: string): Options {

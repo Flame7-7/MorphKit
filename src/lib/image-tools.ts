@@ -167,7 +167,10 @@ export async function renderImage(file: File, step: Step): Promise<File> {
       crop = { x: origin(decoded.width, width, Number(step.options.centerX)),
         y: origin(decoded.height, height, Number(step.options.centerY)), width, height };
     }
-    if (step.tool === "imageConvert") type = "image/" + step.options.format;
+    if (step.tool === "imageConvert") {
+      type = "image/" + step.options.format;
+      quality = Number(step.options.quality ?? 92) / 100;
+    }
     if (step.tool === "imageRound") {
       type = originalType === "image/webp" ? originalType : "image/png";
       if (step.options.radius === 50) {

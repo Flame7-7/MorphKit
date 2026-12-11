@@ -3,6 +3,7 @@
 import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
 import { categories, toolDetails, toolIds, type Category, type ToolId } from "@/lib/tools";
 import { readToolList, writeToolList } from "./tool-history";
+import { legacyImageFormat } from "@/lib/image-convert-aliases";
 
 const filters = ["All tools", ...categories] as const;
 type Filter = Category | "All tools";
@@ -19,14 +20,16 @@ export function ToolPalette({ onClose, onChoose, recents, settings }: {
   useEffect(() => { writeToolList("favorites", favorites); }, [favorites]);
   const query = search.trim().toLowerCase();
   const visible = toolIds.filter((id) => {
+    if (legacyImageFormat(id)) return false;
     const tool = toolDetails(id);
     return (filter === "All tools" || filter === tool.category) &&
       [tool.title, tool.category, tool.description, ...tool.aliases].some((value) => value.toLowerCase().includes(query));
   });
   const pinned = !query && filter === "All tools";
-  const shownRecents = recents.filter((id) => !favorites.includes(id));
-  const listed = pinned ? visible.filter((id) => !favorites.includes(id) && !shownRecents.includes(id)) : visible;
-  const count = listed.length + (pinned ? favorites.length + shownRecents.length : 0);
+  const visibleFavorites = favorites.filter((id) => !legacyImageFormat(id));
+  const shownRecents = recents.filter((id) => !favorites.includes(id) && !legacyImageFormat(id));
+  const listed = pinned ? visible.filter((id) => !visibleFavorites.includes(id) && !shownRecents.includes(id)) : visible;
+  const count = listed.length + (pinned ? visibleFavorites.length + shownRecents.length : 0);
 
   function group(title: string, ids: ToolId[]) {
     if (!ids.length) return null;
@@ -89,7 +92,7 @@ export function ToolPalette({ onClose, onChoose, recents, settings }: {
       <p role="status" className="sr-only">{count} tools</p>
       {!count && <p>No tools match your search.</p>}
       {pinned && group("Recent", shownRecents)}
-      {pinned && group("Favorites", favorites)}
+      {pinned && group("Favorites", visibleFavorites)}
       {categories.map((category) => group(category, listed.filter((id) => toolDetails(id).category === category)))}
     </div>
   </section>;

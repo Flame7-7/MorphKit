@@ -6,6 +6,7 @@ import type { PlannerProgress } from "@/lib/local-planner";
 import { planLocally } from "@/lib/planner-client";
 import { semanticCandidates, warmSemantic } from "@/lib/semantic-client";
 import { matchSemantic } from "@/lib/semantic-plan";
+import { canonicalImagePlan } from "@/lib/image-convert-aliases";
 import { correctedTool, exportCorrections, rememberCorrection } from "./corrections";
 import type { ToolData } from "@/lib/runner";
 import { accepts, acceptsFiles, toolDetails, toolIds, type ToolId } from "@/lib/tools";
@@ -98,7 +99,7 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
   const pinned = useRef(initialTool && !initialCommand ? initial.trim() : "");
   const query = prompt.trim();
   const inline = useMemo(() => inlineIntent(query), [query]);
-  const active = match?.command === query ? match : undefined;
+  const active = useMemo(() => match?.command === query ? { ...match, plan: canonicalImagePlan(match.plan) } : undefined, [match, query]);
   const plan = active?.plan;
   const first = plan && toolDetails(plan.steps[0].tool);
   const fileKind = first && isFileKind(first.input) ? first.input : undefined;
@@ -481,6 +482,7 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
         }
       }
       resolved ??= { command: query, plan: scoreSentence(query, draft?.kind), source: "regex" };
+      resolved = { ...resolved, plan: canonicalImagePlan(resolved.plan) };
       pinned.current = query;
       setMatch(resolved);
       remember(resolved.plan.steps[0].tool);
@@ -536,8 +538,8 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
     {download.state === "ready" ? <label><input type="checkbox" checked={useAI} onChange={(event) => {
       cancelPlanning();
       setUseAI(event.target.checked);
-    }} /> Use browser AI</label> : <button type="button" className="quiet" disabled={download.state === "downloading"}
-      onClick={() => { download.offer(); setShowModelOffer(true); setBrowse(false); }}>Set up browser AI</button>}
+    }} /> Use experimental Smart mode</label> : <button type="button" className="quiet" disabled={download.state === "downloading"}
+      onClick={() => { download.offer(); setShowModelOffer(true); setBrowse(false); }}>Set up experimental Smart mode</button>}
     <label><input type="checkbox" checked={useJev} onChange={(event) => setUseJev(event.target.checked)} /> Use TypeSafe Jev</label>
     <label><input type="checkbox" checked={debug} onChange={(event) => setDebug(event.target.checked)} /> Show planner source</label>
     <p>{useJev ? "Files and results stay in your browser. Submitted commands may use Jev." : "Everything runs in your browser. No uploads."}</p>
@@ -747,7 +749,7 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
           <span role="status">Downloading browser model · {Math.round(download.progress * 100)}%</span>
           <button type="button" className="quiet" onClick={download.decline}>Cancel download</button>
         </div>}
-        {!browse && download.state === "offer" && (query || showModelOffer || download.error) && <div className="bar-message model-download">
+        {!browse && download.state === "offer" && showModelOffer && <div className="bar-message model-download">
           <p>Smarter commands need a one-time 870 MB download. Works offline after.</p>
           {download.error && <p role="status">{download.error}</p>}
           <button type="button" className="quiet" onClick={() => void download.start("download")}>Download</button>

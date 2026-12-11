@@ -28,9 +28,6 @@ try {
   await editor.focus();
   await expect(editor).toHaveAttribute("autocapitalize", "off");
   await page.keyboard.type(command, { delay: 48 });
-  const skip = page.getByRole("button", { name: "Not now", exact: true });
-  await expect(skip).toBeVisible();
-  await skip.click();
   const drop = page.getByRole("button", { name: /Drop images here/ });
   await expect(drop).toBeVisible();
   await drop.evaluate(async (target, encoded) => {
@@ -83,7 +80,6 @@ try {
   const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: "dark" });
   await mobile.goto(origin + "/t/barcode");
   await mobile.getByRole("textbox", { name: "Describe a task" }).focus();
-  await mobile.getByRole("button", { name: "Not now", exact: true }).click();
   await mobile.getByRole("textbox", { name: "Input text" }).fill("MORPHKIT-2026");
   await expect(mobile.getByRole("link", { name: "Download code128.png" })).toBeVisible();
   await mobile.screenshot({ path: fileURLToPath(new URL("morphkit-mobile.png", docs)), fullPage: true });
