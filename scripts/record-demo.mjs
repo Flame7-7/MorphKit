@@ -77,6 +77,8 @@ try {
   ffmpeg.stdin.end(Buffer.concat(images));
   const [code] = await Promise.race([exit, errors]);
   if (code !== 0) throw new Error("FFmpeg exited with status " + code);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.screenshot({ path: fileURLToPath(new URL("morphkit-desktop-dark.png", docs)), fullPage: true });
 
   const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: "dark" });
   await mobile.goto(origin + "/t/barcode");

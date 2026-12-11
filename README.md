@@ -8,7 +8,7 @@ Type a sentence to build a workflow across 370 tools for images, PDFs, media, te
 
 ![MorphKit desktop workspace showing the before and after of a photo workflow](docs/morphkit-desktop.png)
 
-[Mobile screenshot](docs/morphkit-mobile.png)
+[Dark desktop screenshot](docs/morphkit-desktop-dark.png) · [Mobile screenshot](docs/morphkit-mobile.png)
 
 ## Use the morphing command card
 
@@ -74,10 +74,55 @@ Create up to six compatible steps. In a two-input tool, paste both values with a
 
 ## How it works
 
+### From command to result
+
+```mermaid
+flowchart LR
+    subgraph Browser["Browser"]
+        Editor["Command bar and file picker"] --> Split["Split the command into clauses"]
+        Split --> Lexical["Lexical scorer and tool patterns"]
+        Split --> Semantic["MiniLM search worker"]
+        Index["Quantized tool index"] --> Semantic
+        Lexical --> Rank["Fuse rankings and check confidence"]
+        Semantic --> Rank
+        Corrections["Local corrections"] --> Rank
+        Rank -->|"Confident match"| Options["Extract options"]
+        Rank -->|"Low confidence"| Choices["Show three choices and Browse"]
+        Choices --> Options
+        Options --> Validate["Zod validates fields and step compatibility"]
+        Validate --> Runner["Run tools in a worker or the browser page"]
+        Files["Attached files or text"] --> Runner
+        Runner --> Results["Intermediate previews and final result"]
+        Split -.->|"Consented Smart mode for hard chains"| Smart["WebLLM worker"]
+        Smart --> Validate
+    end
+    Split -.->|"Opt-in command text only"| Jev["Next.js server and TypeSafe Jev"]
+    Jev --> Validate
+```
+
+The lexical scorer supplies matches while the semantic worker warms up. Exact tool cues can outweigh semantic similarity. For example, `crop to square, then zip it` becomes two operations. The crop runner returns images, which become the ZIP runner's input. Attached files and tool-panel text stay in the browser. A local correction can influence a future match and is only exported when you choose **Export my corrections**.
+
+### Build assets and offline loading
+
+```mermaid
+flowchart LR
+    Tools["Tool definitions"] --> Registry["Generated TypeScript registry"]
+    Registry --> Build["Embedding build script"]
+    Build --> Index["Int8 vectors and index metadata"]
+    Registry --> Site["Next.js pages and lazy tool chunks"]
+    Site --> Cache["Versioned service worker cache"]
+    Index --> Cache
+    Model["Bundled MiniLM weights"] --> ModelCache["Browser model cache"]
+    Cache --> App["Command bar and tools"]
+    ModelCache --> Search["Semantic search worker"]
+```
+
+The committed index is built from registry titles, descriptions, aliases and examples. Run `npm run build:embeddings` after changing that text. The service worker precaches the small index with the app shell. Large tool runtimes and model weights load separately. Smart mode is off by default. Its real accuracy remains unmeasured because WebLLM initialization timed out during the hardware benchmark.
+
 - Each tool exports metadata and a runner from one file under `src/tools`. A generated registry lets the command interface read tool metadata and load implementations when needed.
 - The editor turns matches into text, parameter tokens, file slots, and step separators. It preserves the underlying sentence as you edit and validates token changes against the tool registry.
-- The scoring parser ranks tool aliases and patterns using the input type and the output of the prior step. It runs without a model download and offers three choices when it cannot match a submitted command. See [held-out scores](docs/parser-eval.md).
-- On submission, the planner can use the local WebGPU model, then TypeSafe Jev when explicitly enabled, then the scoring parser. The local model gets a shortlist of permitted tools and one repair attempt. Zod validates tool options and compatibility before the runner executes a plan. [WebLLM API reference](https://webllm.mlc.ai/docs/user/api_reference.html).
+- The scoring parser answers immediately. After a short delay a worker loads the bundled 23 MB MiniLM encoder. It ranks tool descriptions by meaning and fuses those ranks with lexical scores and tool patterns. Attached file types restrict candidates. The worker receives command text locally. See [held-out scores](docs/parser-eval.md).
+- Optional Smart mode tries the WebGPU planner on uncertain multi-step commands after consent. TypeSafe Jev is separately opt-in. Zod validates options and input compatibility before execution. [WebLLM API reference](https://webllm.mlc.ai/docs/user/api_reference.html).
 - The runner processes tool input, files, and results on the device. Choose **Download** in the command bar to get the optional 870 MB browser AI model, or **Not now** to keep using the scorer. The model is cached in IndexedDB and shared by seven Local AI tools. MODNet handles background removal locally. [Quantized model manifest](https://huggingface.co/mlc-ai/Qwen2.5-1.5B-Instruct-q4f16_1-MLC/blob/main/tensor-cache.json).
 
 JPEG-to-PDF embeds the original compressed image and applies EXIF orientation on the page. AVIF export appears when the browser canvas can encode it. The 2× upscaler uses resampling. PDF text redaction covers matching text runs and rasterizes affected pages, removing selectable text on those pages. The beta works with searchable text and handles basic PDFs. Inspect the saved file before sharing it.
