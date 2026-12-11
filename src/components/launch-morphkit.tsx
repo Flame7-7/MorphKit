@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ToolId } from "@/lib/tools";
 import type { MorphKit as Workspace } from "./morphkit";
-import { IdleSentence, SentenceExamples, SentenceHeader, useIdleSentence } from "./sentence-chrome";
+import { FileStarter, IdleSentence, MorphCard, SentenceExamples, SentenceHeader, WorkspaceFooter, useIdleSentence } from "./sentence-chrome";
 
 type Action = "focus" | "tools";
 
@@ -27,13 +27,22 @@ export function LaunchMorphKit({ total, tool }: { total: number; tool?: { id: To
       }
     }
     const query = new URL(window.location.href).searchParams.get("q");
-    if (query) { setCommand(query.slice(0, 500)); setLoading(true); }
+    const input = pending.current;
+    const earlyCommand = tool ? "" : input?.textContent ?? "";
+    if (earlyCommand || document.activeElement === input) {
+      setAction("focus");
+      setCommand((earlyCommand || query || "").slice(0, 500));
+      setLoading(true);
+    } else if (query) {
+      setCommand(query.slice(0, 500));
+      setLoading(true);
+    }
     if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
       void navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => undefined);
     }
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
-  }, []);
+  }, [tool]);
 
   useEffect(() => {
     if (!loading) return;
@@ -64,18 +73,20 @@ export function LaunchMorphKit({ total, tool }: { total: number; tool?: { id: To
       start("focus");
     }}>
     <SentenceHeader total={total} browse={() => start("tools")} />
+    <div className="workbench" tabIndex={-1}>
     <section className="sentence-stage" aria-label="Command and tools">
       {tool && <h1 className="sr-only">{tool.title}</h1>}
-      <div className="editor-frame">
+      <MorphCard><div className="command-row"><div className="editor-frame">
         {!action && !tool && <IdleSentence value={idle} />}
         <div ref={pending} className="sentence-editor" role="textbox" aria-label="Describe a task" aria-multiline="false"
           contentEditable suppressContentEditableWarning spellCheck={false} enterKeyHint="go"
           onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) event.preventDefault(); }}
           onFocus={() => start("focus")}
           onInput={(event) => start("focus", (event.currentTarget.textContent ?? "").slice(0, 500))}>{tool?.sentence}</div>
-      </div>
+      </div><FileStarter choose={(items) => { setFiles(items); start("focus"); }} /></div></MorphCard>
       <SentenceExamples preview={preview} choose={(example) => start("focus", example)} />
       {error && <p role="alert">{error}</p>}
     </section>
+    <WorkspaceFooter /></div>
   </main>;
 }

@@ -1,10 +1,10 @@
 export const starterCommands = [
-  ["Resize photos", "Resize photos to 800 px wide", "Width · 800 px"],
-  ["Merge PDFs", "Merge these PDFs", "PDF + PDF → PDF"],
-  ["Format JSON", "Format JSON with 2 spaces", "Indent · 2 spaces"],
-  ["Extract emails", "Extract emails from text", "Text → addresses"],
-  ["Video to GIF", "Convert this video to GIF", "Video → GIF"],
-  ["Extract audio", "Extract audio as WAV", "Video → WAV"],
+  ["Resize photos", "Resize photos to 800 px wide"],
+  ["Merge PDFs", "Merge these PDFs"],
+  ["Format JSON", "Format JSON with 2 spaces"],
+  ["Extract emails", "Extract emails from text"],
+  ["Video to GIF", "Convert this video to GIF"],
+  ["Extract audio", "Extract audio as WAV"],
 ] as const;
 
 export const idleCommands = [

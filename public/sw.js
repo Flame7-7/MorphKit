@@ -30,7 +30,7 @@ self.addEventListener("fetch", (event) => {
   if (request.mode === "navigate" && url.pathname === "/") {
     // Keep the cached shell paired with the chunks from the same build.
     event.respondWith(caches.open(version).then(async (cache) => (await cache.match("/")) ?? fetch(request)));
-  } else if (/^\/(?:_next\/static|runtime|models|demo)\//.test(url.pathname)) {
+  } else if (assets.has(url.pathname) || /^\/(?:_next\/static|runtime|models|demo)\//.test(url.pathname)) {
     event.respondWith(caches.open(version).then(async (cache) => {
       const saved = await cache.match(url.pathname);
       if (saved) return saved;

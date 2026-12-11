@@ -58,6 +58,26 @@ test("the local LLM stub handles language beyond the regex and marks its source"
   await expect(page.getByText("ai-local", { exact: true })).toBeVisible();
 });
 
+test("the command card changes from image controls to a text tool in place", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const card = page.locator(".morph-card");
+  const editor = card.getByRole("textbox", { name: "Describe a task" });
+  const initial = await card.boundingBox();
+  await editor.fill("Resize photos to 800 px wide");
+  await expect(card.getByRole("button", { name: /Drop images here/ })).toBeVisible();
+  const width = card.getByRole("slider", { name: "Adjust Width in pixels" });
+  await width.focus();
+  await width.press("ArrowRight");
+  await expect(editor.getByRole("button", { name: "Width in pixels" })).toHaveText("801 px");
+  expect((await card.boundingBox())!.height).toBeGreaterThan(initial!.height + 80);
+  const shell = await card.elementHandle();
+  await editor.fill("Format JSON with 2 spaces");
+  await expect(card.getByLabel("Input text")).toBeVisible();
+  await expect(card.getByRole("button", { name: /Drop images here/ })).toHaveCount(0);
+  expect(await shell!.evaluate((element) => element.isConnected)).toBe(true);
+});
+
 async function fixtureImage(page: Page) {
   const encoded = await page.evaluate(() => {
     const canvas = document.createElement("canvas");
@@ -343,6 +363,7 @@ test("a narrow viewport can reload offline and run a workflow after an invalid i
   await page.waitForFunction(() => navigator.serviceWorker?.controller?.state === "activated");
   await context.setOffline(true);
   await page.reload();
+  await expect.poll(() => page.locator(".wordmark img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
   await page.getByRole("button", { name: "Format JSON", exact: true }).click();
   await page.getByLabel("Input text").fill("{invalid}");
   await page.getByRole("button", { name: "Run tool" }).click();
@@ -383,8 +404,8 @@ test("at 360px the light theme, suggestions and tool palette work from the keybo
   await expect(command).toContainText("Pixelate");
   await expect(page.getByRole("heading", { level: 1 })).toBeHidden();
 
-  await command.press("Tab");
-  await page.locator("body").click({ position: { x: 10, y: 150 } });
+  await command.press("Shift+Tab");
+  await expect(page.getByRole("button", { name: /Browse .* tools/ })).toBeFocused();
   await page.keyboard.press("/");
   const palette = page.getByRole("dialog", { name: "Tools" });
   const search = palette.getByRole("searchbox");
