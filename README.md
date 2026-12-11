@@ -4,7 +4,9 @@ AI file toolbox that runs entirely in your browser. No uploads, no API keys.
 
 Type a sentence to build a workflow across 368 tools for images, PDFs, media, text, developer tasks, and calculations.
 
-[Watch the demo](docs/demo.mp4) to see a photo cut out, cropped, compressed, and zipped in one command.
+[Watch the 30-second launch demo](docs/launch/demo-30s.mp4) to see a photo cut out, cropped, compressed, and zipped while the browser is offline. [Square cut](docs/launch/demo-square.mp4) · [Captions](docs/launch/captions.srt)
+
+![MorphKit launch demo](docs/launch/demo.gif)
 
 ![MorphKit desktop workspace showing the before and after of a photo workflow](docs/morphkit-desktop.png)
 
@@ -161,7 +163,7 @@ npm run test:e2e
 
 Set `MORPHKIT_BROWSER_PATH` to use an installed Chromium executable and `MORPHKIT_TEST_PORT` to set a different port. The browser suite covers inline editing, keyboard and IME input, drag-and-drop, and offline reloads. It stubs AI planning responses and runs real processing for its image, PDF, media, and ZIP fixtures.
 
-To record the demo, keep the production app running and run `node scripts/record-demo.mjs`. Set `MORPHKIT_DEMO_URL` if the app uses a port other than 3000 and `FFMPEG_PATH` if FFmpeg with libx264 is outside your PATH. The script creates the MP4 and both screenshots under `docs/`.
+Run `npm run demo:record` to build, serve, record, and verify the launch demo. [Recording instructions](docs/launch/RECORDING.md)
 
 ## Licensing and credits
 

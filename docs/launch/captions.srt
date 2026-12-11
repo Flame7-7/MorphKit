@@ -1,0 +1,27 @@
+1
+00:00:00,010 --> 00:00:09,909
+Every file tool. One command bar.
+
+2
+00:00:09,909 --> 00:00:13,959
+Runs on your device. Nothing is uploaded.
+
+3
+00:00:13,959 --> 00:00:21,508
+368 tools. Zero uploads.
+
+4
+00:00:21,508 --> 00:00:22,912
+Unit conversion
+
+5
+00:00:22,912 --> 00:00:24,307
+UUID generator
+
+6
+00:00:24,307 --> 00:00:25,713
+JSON formatter
+
+7
+00:00:25,713 --> 00:00:27,104
+Merge PDFs

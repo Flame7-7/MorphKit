@@ -21,7 +21,8 @@
     "bench:human": "node --import tsx scripts/human-bench.mjs",
     "eval:parser": "tsx scripts/eval-parser.ts",
     "eval:parser:heldout": "tsx scripts/eval-parser-heldout.ts",
-    "check:bundle": "node scripts/check-bundle.mjs"
+    "check:bundle": "node scripts/check-bundle.mjs",
+    "demo:record": "npm run build && node scripts/demo/record.mjs"
   },
   "dependencies": {
     "@ffmpeg/core": "0.12.10",

@@ -1,0 +1,224 @@
+{
+  "theme": "light",
+  "site": null,
+  "probes": {
+    "wide": {
+      "width": 1920,
+      "height": 1080,
+      "fps": "30/1",
+      "video": "h264",
+      "format": "yuv420p",
+      "audio": "aac",
+      "fastStart": true,
+      "bytes": 799590,
+      "duration": 30.378
+    },
+    "square": {
+      "width": 1080,
+      "height": 1080,
+      "fps": "30/1",
+      "video": "h264",
+      "format": "yuv420p",
+      "audio": "aac",
+      "fastStart": true,
+      "bytes": 747999,
+      "duration": 30.442
+    },
+    "repeat": {
+      "width": 1920,
+      "height": 1080,
+      "fps": "30/1",
+      "video": "h264",
+      "format": "yuv420p",
+      "audio": "aac",
+      "fastStart": true,
+      "bytes": 810370,
+      "duration": 30.442
+    }
+  },
+  "gifBytes": 532246,
+  "gifWidth": 720,
+  "repeatDeviationSeconds": {
+    "encodedDuration": 0.06666666666666643,
+    "backgroundStart": 0.03599999999999959,
+    "backgroundEnd": 0.0860000000000003,
+    "resultFrame": 0.4139999999999979,
+    "endCard": 0.005000000000002558
+  },
+  "takes": {
+    "wide": {
+      "backgroundStart": 10.398,
+      "montageStart": 21.5075,
+      "run": [
+        "Done · 10.03 s",
+        "Done · 0.05 s",
+        "Done · 1.04 s",
+        "Done · 0.11 s"
+      ],
+      "receipt": "PNG → ZIP · 170.9 KB · -75%",
+      "inputBytes": 686230,
+      "zipBytes": 170855,
+      "entries": [
+        "portrait-cutout.webp"
+      ],
+      "duration": 30.264499999999998,
+      "resultFrame": 16.6205,
+      "backgroundEnd": 13.0285,
+      "endCard": 27.104499999999998,
+      "accelerated": true,
+      "offline": true,
+      "foreignRequests": [],
+      "captions": [
+        {
+          "text": "Every file tool. One command bar.",
+          "time": 0.01
+        },
+        {
+          "text": "Runs on your device. Nothing is uploaded.",
+          "time": 9.909
+        },
+        {
+          "text": "368 tools. Zero uploads.",
+          "time": 13.959499999999998
+        },
+        {
+          "text": "Unit conversion",
+          "time": 21.5075
+        },
+        {
+          "text": "UUID generator",
+          "time": 22.9115
+        },
+        {
+          "text": "JSON formatter",
+          "time": 24.3065
+        },
+        {
+          "text": "Merge PDFs",
+          "time": 25.7125
+        },
+        {
+          "text": "",
+          "time": 27.1135
+        }
+      ],
+      "encodedDuration": 30.366666666666667
+    },
+    "square": {
+      "backgroundStart": 10.368,
+      "montageStart": 21.503500000000003,
+      "run": [
+        "Done · 9.59 s",
+        "Done · 0.06 s",
+        "Done · 0.99 s",
+        "Done · 0.10 s"
+      ],
+      "receipt": "PNG → ZIP · 170.9 KB · -75%",
+      "inputBytes": 686230,
+      "zipBytes": 170855,
+      "entries": [
+        "portrait-cutout.webp"
+      ],
+      "duration": 30.2725,
+      "resultFrame": 16.4445,
+      "backgroundEnd": 12.877500000000001,
+      "endCard": 27.1045,
+      "accelerated": true,
+      "offline": true,
+      "foreignRequests": [],
+      "captions": [
+        {
+          "text": "Every file tool. One command bar.",
+          "time": 0.008
+        },
+        {
+          "text": "Runs on your device. Nothing is uploaded.",
+          "time": 9.874
+        },
+        {
+          "text": "368 tools. Zero uploads.",
+          "time": 13.796500000000002
+        },
+        {
+          "text": "Unit conversion",
+          "time": 21.503500000000003
+        },
+        {
+          "text": "UUID generator",
+          "time": 22.9035
+        },
+        {
+          "text": "JSON formatter",
+          "time": 24.302500000000002
+        },
+        {
+          "text": "Merge PDFs",
+          "time": 25.7055
+        },
+        {
+          "text": "",
+          "time": 27.1155
+        }
+      ],
+      "encodedDuration": 30.433333333333334
+    },
+    "repeat": {
+      "backgroundStart": 10.434,
+      "montageStart": 21.5125,
+      "run": [
+        "Done · 9.74 s",
+        "Done · 0.05 s",
+        "Done · 1.04 s",
+        "Done · 0.11 s"
+      ],
+      "receipt": "PNG → ZIP · 170.9 KB · -75%",
+      "inputBytes": 686230,
+      "zipBytes": 170855,
+      "entries": [
+        "portrait-cutout.webp"
+      ],
+      "duration": 30.2665,
+      "resultFrame": 17.034499999999998,
+      "backgroundEnd": 12.942499999999999,
+      "endCard": 27.1095,
+      "accelerated": true,
+      "offline": true,
+      "foreignRequests": [],
+      "captions": [
+        {
+          "text": "Every file tool. One command bar.",
+          "time": 0.009
+        },
+        {
+          "text": "Runs on your device. Nothing is uploaded.",
+          "time": 9.936
+        },
+        {
+          "text": "368 tools. Zero uploads.",
+          "time": 14.372499999999999
+        },
+        {
+          "text": "Unit conversion",
+          "time": 21.5125
+        },
+        {
+          "text": "UUID generator",
+          "time": 22.9025
+        },
+        {
+          "text": "JSON formatter",
+          "time": 24.3015
+        },
+        {
+          "text": "Merge PDFs",
+          "time": 25.7075
+        },
+        {
+          "text": "",
+          "time": 27.119500000000002
+        }
+      ],
+      "encodedDuration": 30.433333333333334
+    }
+  }
+}
