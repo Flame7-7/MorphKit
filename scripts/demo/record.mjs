@@ -10,7 +10,8 @@ import { camera, wait } from "./camera.mjs";
 import { encode, publish } from "./render.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
-const output = resolve(root, "docs/launch");
+const slow = process.argv.includes("--slow");
+const output = resolve(root, slow ? "docs/launch/slow" : "docs/launch");
 const workDirectory = resolve(root, "test-results/launch");
 await mkdir(workDirectory, { recursive: true });
 const temp = await mkdtemp(resolve(workDirectory, "take-"));
@@ -76,13 +77,13 @@ async function observeSearch(context) {
 }
 
 const portrait = [{ name: "portrait.png", type: "image/webp", bytes: photo.toString("base64"), toPng: true }];
-const pdfs = await Promise.all([samplePdf(1), samplePdf(2)]);
+const pdfs = slow ? [] : await Promise.all([samplePdf(1), samplePdf(2)]);
 
 function typingDelays() {
   let seed = 1579;
   return () => {
     seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
-    return 45 + seed % 46;
+    return slow ? 145 + seed % 61 : 45 + seed % 46;
   };
 }
 
@@ -132,25 +133,32 @@ async function take(browser, origin, name, square) {
     await command(page).focus();
     await expect(command(page)).toHaveAttribute("autocapitalize", "off");
     await expect(page.locator("body")).toHaveAttribute("data-launch-search", "ready", { timeout: 45_000 });
-    const c = await camera(page, square);
+    const c = await camera(page, square, slow);
     const caption = async (text) => { await c.caption(text); captions.push({ text, time: now() }); };
     cameraStart = now();
-    await caption("Every file tool. One command bar.");
-    await wait(2600);
+    await caption(slow ? "Start with a sentence." : "Every file tool. One command bar.");
+    await wait(slow ? 1850 : 2600);
+    if (slow) {
+      const box = await command(page).boundingBox();
+      await c.move(box.x + 19, box.y + box.height / 2, 850);
+    }
+    const typingStart = now();
     const delay = typingDelays();
     for (const character of feature) {
       await page.keyboard.insertText(character);
-      await wait(delay() + (character === "," ? 120 : 0));
+      await wait(delay() + (character === "," ? (slow ? 340 : 120) : 0));
     }
+    const typingEnd = now();
     await expect(imageDrop(page)).toBeVisible();
+    if (slow) await wait(1000);
     const well = await imageDrop(page).boundingBox();
     await c.move(well.x + well.width / 2 - 135, well.y - 48, 220);
     await page.locator("#launch-drop").evaluate((img) => { img.src = "/demo/portrait.webp"; img.style.display = "block"; });
-    await c.move(well.x + 110, well.y + 42, 440);
+    await c.move(well.x + 110, well.y + 42, slow ? 830 : 440);
     const [inputBytes] = await fileDrop(imageDrop(page), portrait);
     await page.locator("#launch-drop").evaluate((img) => { img.style.display = "none"; });
     await expect(page.locator(".file-token img")).toBeVisible();
-    await wait(360);
+    await wait(slow ? 1050 : 360);
     if (tryOffline) {
       await context.setOffline(true);
       await expect(page.locator("#launch-offline")).toBeVisible();
@@ -161,7 +169,7 @@ async function take(browser, origin, name, square) {
     await expect(page.locator(".pipeline li").first()).toContainText(/Running|Done/);
     const bgStart = now();
     const bg = page.locator(".pipeline li").first();
-    if (!(await bg.innerText()).includes("Done")) {
+    if (!slow && !(await bg.innerText()).includes("Done")) {
       await page.locator("#launch-speed").evaluate((label) => { label.hidden = false; });
     }
     await expect(bg).toContainText(/Done|Failed/, { timeout: 90_000 });
@@ -174,20 +182,23 @@ async function take(browser, origin, name, square) {
     await expect(slider).toBeVisible();
     await page.locator(".compare-after img").evaluate((img) => img.decode());
     if (tryOffline) await context.setOffline(false);
-    await caption("368 tools. Zero uploads.");
+    await caption(slow ? "One photo, from original to finished ZIP." : "368 tools. Zero uploads.");
     const bounds = await slider.boundingBox();
-    const sliderAt = (fraction) => c.move(bounds.x + bounds.width * fraction, bounds.y + bounds.height / 2, 630);
+    const sliderAt = (fraction) => c.move(bounds.x + bounds.width * fraction, bounds.y + bounds.height / 2, slow ? 1050 : 630);
     await sliderAt(.56);
     await c.ripple();
     await page.mouse.down();
     await sliderAt(.22);
+    if (slow) await wait(500);
     await sliderAt(.79);
+    if (slow) await wait(500);
     await sliderAt(.53);
     await page.mouse.up();
     await expect(slider).not.toHaveValue("56");
     const receipt = await page.locator(".result-actions small").innerText();
     console.log(name + ": verified preview, app receipt " + receipt);
     const resultFrame = now();
+    if (slow) await wait(1100);
     const downloaded = page.waitForEvent("download");
     await c.click(result(page));
     const zip = await downloaded;
@@ -201,13 +212,18 @@ async function take(browser, origin, name, square) {
     if (!receipt.includes(downloadSize + " KB") || (afterBytes < 0 && !receipt.includes(afterBytes + "%"))) {
       throw new Error("Result receipt does not agree with the downloaded ZIP.");
     }
-    const accelerated = bgEnd - bgStart > 400;
-    clip(cameraStart, bgStart);
-    clip(bgStart, bgEnd, accelerated ? 4 : 1);
-    const resultHold = Math.max(450, (21.5 - seconds()) * 1000 - (now() - bgEnd));
-    await wait(resultHold);
-    clip(bgEnd, now());
-    const timeline = { backgroundStart: (bgStart - cameraStart) / 1000, montageStart: seconds(), run: realTimes, receipt, inputBytes, zipBytes, entries };
+    const accelerated = !slow && bgEnd - bgStart > 400;
+    if (slow) {
+      await wait(Math.max(450, cameraStart + 39_600 - now()));
+      clip(cameraStart, now());
+    } else {
+      clip(cameraStart, bgStart);
+      clip(bgStart, bgEnd, accelerated ? 4 : 1);
+      await wait(Math.max(450, (21.5 - seconds()) * 1000 - (now() - bgEnd)));
+      clip(bgEnd, now());
+    }
+    const timeline = { backgroundStart: (bgStart - cameraStart) / 1000, typingStart: (typingStart - cameraStart) / 1000,
+      typingEnd: (typingEnd - cameraStart) / 1000, ...(!slow && { montageStart: seconds() }), run: realTimes, receipt, inputBytes, zipBytes, entries };
 
     async function montage(label, phrase, action, ready) {
       await command(page).press("Escape");
@@ -223,33 +239,35 @@ async function take(browser, origin, name, square) {
       await wait(1390 - (readyTime - inPoint));
       clip(inPoint, now());
     }
-    await montage("Unit conversion", "5 km to miles", undefined, page.getByRole("button", { name: /Copy result: 3\.10/ }));
-    await montage("UUID generator", "uuid", undefined, page.getByRole("button", { name: /^Copy result: [0-9a-f-]{36}$/ }));
-    await montage("JSON formatter", "format json", async () => {
-      const input = page.getByRole("textbox", { name: "Input text" });
-      await input.focus();
-      await page.evaluate(() => navigator.clipboard.writeText('{ "project":"MorphKit", "local":true, "steps":[4,2,1] }'));
-      await page.keyboard.press("Control+v");
-      await expect(page.locator("textarea[readonly]")).toHaveValue(/\n\s+"project"/);
-    }, page.locator("textarea[readonly]"));
-    const formatted = await page.locator("textarea[readonly]").inputValue();
-    if (JSON.parse(formatted).project !== "MorphKit" || !formatted.includes("\n")) throw new Error("Expected real formatted JSON.");
-    await montage("Merge PDFs", "merge these pdfs", async () => {
-      const drop = page.getByRole("button", { name: /Drop PDFs here/ });
-      await expect(drop).toBeVisible();
-      await fileDrop(drop, pdfs);
-      const button = page.getByRole("button", { name: "Run tool" });
-      await expect(button).toBeEnabled();
-      await c.click(button);
-    }, page.getByRole("link", { name: "Download merged.pdf" }));
-    const rawPdf = await page.getByRole("link", { name: "Download merged.pdf" }).evaluate(async (link) => {
-      return [...new Uint8Array(await (await fetch(link.href)).arrayBuffer())];
-    });
-    if ((await PDFDocument.load(Uint8Array.from(rawPdf))).getPageCount() !== 2) throw new Error("Merged output should contain two pages.");
+    if (!slow) {
+      await montage("Unit conversion", "5 km to miles", undefined, page.getByRole("button", { name: /Copy result: 3\.10/ }));
+      await montage("UUID generator", "uuid", undefined, page.getByRole("button", { name: /^Copy result: [0-9a-f-]{36}$/ }));
+      await montage("JSON formatter", "format json", async () => {
+        const input = page.getByRole("textbox", { name: "Input text" });
+        await input.focus();
+        await page.evaluate(() => navigator.clipboard.writeText('{ "project":"MorphKit", "local":true, "steps":[4,2,1] }'));
+        await page.keyboard.press("Control+v");
+        await expect(page.locator("textarea[readonly]")).toHaveValue(/\n\s+"project"/);
+      }, page.locator("textarea[readonly]"));
+      const formatted = await page.locator("textarea[readonly]").inputValue();
+      if (JSON.parse(formatted).project !== "MorphKit" || !formatted.includes("\n")) throw new Error("Expected real formatted JSON.");
+      await montage("Merge PDFs", "merge these pdfs", async () => {
+        const drop = page.getByRole("button", { name: /Drop PDFs here/ });
+        await expect(drop).toBeVisible();
+        await fileDrop(drop, pdfs);
+        const button = page.getByRole("button", { name: "Run tool" });
+        await expect(button).toBeEnabled();
+        await c.click(button);
+      }, page.getByRole("link", { name: "Download merged.pdf" }));
+      const rawPdf = await page.getByRole("link", { name: "Download merged.pdf" }).evaluate(async (link) => {
+        return [...new Uint8Array(await (await fetch(link.href)).arrayBuffer())];
+      });
+      if ((await PDFDocument.load(Uint8Array.from(rawPdf))).getPageCount() !== 2) throw new Error("Merged output should contain two pages.");
+    }
     const endStart = now();
     await caption("");
     await c.endCard(site);
-    await wait(Math.max(2400, (30.25 - seconds()) * 1000));
+    await wait(Math.max(2400, ((slow ? 43 : 30.25) - seconds()) * 1000));
     clip(endStart, now());
     await c.stop();
     if (foreign.size) throw new Error("Browser attempted off-origin requests: " + [...foreign].join(", "));
@@ -297,8 +315,8 @@ try {
   });
   const wide = await take(browser, origin, "wide", false);
   const square = await take(browser, origin, "square", true);
-  const repeat = await take(browser, origin, "repeat", false);
-  await publish(output, temp, { wide, square, repeat, dark, site });
+  const repeat = slow ? undefined : await take(browser, origin, "repeat", false);
+  await publish(output, temp, { wide, square, repeat, dark, site, slow });
 } finally {
   await browser?.close();
   server.kill();

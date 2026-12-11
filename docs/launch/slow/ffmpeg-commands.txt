@@ -1,0 +1,19 @@
+ffmpeg -hide_banner -loglevel error -y -f image2pipe -framerate 30 -vcodec mjpeg -i - -f lavfi -i anullsrc=channel_layout=stereo:sample_rate=48000 -vf "scale=1920:1080:flags=lanczos,setsar=1,fade=t=out:st=43.193:d=0.34" -c:v libx264 -preset fast -crf 19 -pix_fmt yuv420p -c:a aac -b:a 96k -shortest -movflags +faststart test-results/launch/take-B3Rb3P/wide.mp4
+ffmpeg -hide_banner -loglevel error -y -f image2pipe -framerate 30 -vcodec mjpeg -i - -f lavfi -i anullsrc=channel_layout=stereo:sample_rate=48000 -vf "scale=1080:1080:flags=lanczos,setsar=1,fade=t=out:st=43.593:d=0.34" -c:v libx264 -preset fast -crf 19 -pix_fmt yuv420p -c:a aac -b:a 96k -shortest -movflags +faststart test-results/launch/take-B3Rb3P/square.mp4
+ffprobe -v error -show_streams -show_format -of json test-results/launch/take-B3Rb3P/wide.mp4
+ffprobe -v error -show_streams -show_format -of json test-results/launch/take-B3Rb3P/square.mp4
+ffmpeg -hide_banner -loglevel error -y -ss 38.531 -i test-results/launch/take-B3Rb3P/wide.mp4 -frames:v 1 -threads 1 docs/launch/slow/thumbnail.png
+ffmpeg -hide_banner -loglevel error -y -ss 1 -i test-results/launch/take-B3Rb3P/wide.mp4 -frames:v 1 -threads 1 docs/launch/slow/qa/01s.png
+ffmpeg -hide_banner -loglevel error -y -ss 1 -i test-results/launch/take-B3Rb3P/square.mp4 -frames:v 1 -threads 1 docs/launch/slow/qa/square-01s.png
+ffmpeg -hide_banner -loglevel error -y -ss 8 -i test-results/launch/take-B3Rb3P/wide.mp4 -frames:v 1 -threads 1 docs/launch/slow/qa/08s.png
+ffmpeg -hide_banner -loglevel error -y -ss 8 -i test-results/launch/take-B3Rb3P/square.mp4 -frames:v 1 -threads 1 docs/launch/slow/qa/square-08s.png
+ffmpeg -hide_banner -loglevel error -y -ss 14 -i test-results/launch/take-B3Rb3P/wide.mp4 -frames:v 1 -threads 1 docs/launch/slow/qa/14s.png
+ffmpeg -hide_banner -loglevel error -y -ss 14 -i test-results/launch/take-B3Rb3P/square.mp4 -frames:v 1 -threads 1 docs/launch/slow/qa/square-14s.png
+ffmpeg -hide_banner -loglevel error -y -ss 20 -i test-results/launch/take-B3Rb3P/wide.mp4 -frames:v 1 -threads 1 docs/launch/slow/qa/20s.png
+ffmpeg -hide_banner -loglevel error -y -ss 20 -i test-results/launch/take-B3Rb3P/square.mp4 -frames:v 1 -threads 1 docs/launch/slow/qa/square-20s.png
+ffmpeg -hide_banner -loglevel error -y -ss 27 -i test-results/launch/take-B3Rb3P/wide.mp4 -frames:v 1 -threads 1 docs/launch/slow/qa/27s.png
+ffmpeg -hide_banner -loglevel error -y -ss 27 -i test-results/launch/take-B3Rb3P/square.mp4 -frames:v 1 -threads 1 docs/launch/slow/qa/square-27s.png
+ffmpeg -hide_banner -loglevel error -y -ss 35 -i test-results/launch/take-B3Rb3P/wide.mp4 -frames:v 1 -threads 1 docs/launch/slow/qa/35s.png
+ffmpeg -hide_banner -loglevel error -y -ss 35 -i test-results/launch/take-B3Rb3P/square.mp4 -frames:v 1 -threads 1 docs/launch/slow/qa/square-35s.png
+ffmpeg -hide_banner -loglevel error -y -ss 41 -i test-results/launch/take-B3Rb3P/wide.mp4 -frames:v 1 -threads 1 docs/launch/slow/qa/41s.png
+ffmpeg -hide_banner -loglevel error -y -ss 41 -i test-results/launch/take-B3Rb3P/square.mp4 -frames:v 1 -threads 1 docs/launch/slow/qa/square-41s.png

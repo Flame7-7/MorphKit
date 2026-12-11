@@ -1,5 +1,11 @@
 # Launch demo verification
 
+## Slower walkthrough
+
+The landscape walkthrough runs for 43.54 s at 1920 × 1080. The square cut runs for 43.95 s at 1080 × 1080. FFprobe verified 30 fps, H.264, yuv420p, silent AAC and fast start. Live typing takes about 13.3 seconds in each cut. Both takes show the offline workflow at normal speed and matched the original 170.9 KB ZIP result. I extracted and viewed frames from both cuts, checking the typed sentence, attachment, offline badge, result and end card. [Slow-cut frames](slow/qa/) · [Measurements](slow/measurements.json) · [FFmpeg and FFprobe commands](slow/ffmpeg-commands.txt)
+
+## Original launch cut
+
 Both cuts were recorded from MorphKit served by `next start` after a production build. Playwright warmed the bundled sentence encoder and MODNet using the real app. The image workflow then ran with Chromium offline, including the comparison and ZIP creation. The montage used real app outputs from the unit converter, UUID generator, JSON formatter, and PDF merger.
 
 The image receipt displayed **PNG → ZIP · 170.9 KB · -75%**. The source PNG was 686,230 bytes. The downloaded ZIP was 170,855 bytes and contained `portrait-cutout.webp`. The app's PDF output opened with two pages.

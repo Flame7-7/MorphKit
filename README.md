@@ -4,9 +4,9 @@ AI file toolbox that runs entirely in your browser. No uploads, no API keys.
 
 Type a sentence to build a workflow across 368 tools for images, PDFs, media, text, developer tasks, and calculations.
 
-[Watch the 30-second launch demo](docs/launch/demo-30s.mp4) to see a photo cut out, cropped, compressed, and zipped while the browser is offline. [Square cut](docs/launch/demo-square.mp4) · [Captions](docs/launch/captions.srt)
+[Watch the 44-second walkthrough](docs/launch/slow/demo.mp4) to see the full command typed into the bar and the photo processed offline. [Square walkthrough](docs/launch/slow/demo-square.mp4) · [Captions](docs/launch/slow/captions.srt) · [30-second cut](docs/launch/demo-30s.mp4) · [GIF preview](docs/launch/demo.gif)
 
-![MorphKit launch demo](docs/launch/demo.gif)
+[![MorphKit shows the original portrait and the cutout side by side](docs/launch/slow/thumbnail.png)](docs/launch/slow/demo.mp4)
 
 ![MorphKit desktop workspace showing the before and after of a photo workflow](docs/morphkit-desktop.png)
 

@@ -2,7 +2,7 @@ import { performance } from "node:perf_hooks";
 
 export const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export async function camera(page, square) {
+export async function camera(page, square, slow) {
   await page.addStyleTag({ content: `
     html { scrollbar-width:none }
     ::-webkit-scrollbar { display:none }
@@ -10,6 +10,7 @@ export async function camera(page, square) {
     .sentence-stage { width:min(${square ? 656 : 760}px, calc(100vw - 56px)); }
     .sentence-stage:has(.sentence-controls) { padding-top:57px }
     .command-row { height:auto; min-height:56px; padding-block:12px }
+    ${slow ? ".editor-frame { font-size:23px; line-height:30px }" : ""}
     .sentence-editor,.idle-sentence { white-space:pre-wrap; overflow-wrap:anywhere; mask-image:none; padding-inline-end:0 }
     .compare-image { height:${square ? 183 : 207}px }
     .workspace-footer { visibility:hidden }

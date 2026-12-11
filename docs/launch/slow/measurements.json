@@ -1,0 +1,116 @@
+{
+  "theme": "light",
+  "site": null,
+  "probes": {
+    "wide": {
+      "width": 1920,
+      "height": 1080,
+      "fps": "30/1",
+      "video": "h264",
+      "format": "yuv420p",
+      "audio": "aac",
+      "fastStart": true,
+      "bytes": 859584,
+      "duration": 43.541
+    },
+    "square": {
+      "width": 1080,
+      "height": 1080,
+      "fps": "30/1",
+      "video": "h264",
+      "format": "yuv420p",
+      "audio": "aac",
+      "fastStart": true,
+      "bytes": 828914,
+      "duration": 43.946
+    }
+  },
+  "takes": {
+    "wide": {
+      "backgroundStart": 20.672,
+      "typingStart": 2.77,
+      "typingEnd": 16.027,
+      "run": [
+        "Done · 10.43 s",
+        "Done · 0.05 s",
+        "Done · 1.19 s",
+        "Done · 0.13 s"
+      ],
+      "receipt": "PNG → ZIP · 170.9 KB · -75%",
+      "inputBytes": 686230,
+      "zipBytes": 170855,
+      "entries": [
+        "portrait-cutout.webp"
+      ],
+      "duration": 43.495000000000005,
+      "resultFrame": 38.531,
+      "backgroundEnd": 31.707,
+      "endCard": 41.081,
+      "accelerated": false,
+      "offline": true,
+      "foreignRequests": [],
+      "captions": [
+        {
+          "text": "Start with a sentence.",
+          "time": 0.015
+        },
+        {
+          "text": "Runs on your device. Nothing is uploaded.",
+          "time": 20.194
+        },
+        {
+          "text": "One photo, from original to finished ZIP.",
+          "time": 33.158
+        },
+        {
+          "text": "",
+          "time": 41.09
+        }
+      ],
+      "encodedDuration": 43.53333333333333
+    },
+    "square": {
+      "backgroundStart": 20.712,
+      "typingStart": 2.758,
+      "typingEnd": 16.034,
+      "run": [
+        "Done · 11.22 s",
+        "Done · 0.06 s",
+        "Done · 1.24 s",
+        "Done · 0.12 s"
+      ],
+      "receipt": "PNG → ZIP · 170.9 KB · -75%",
+      "inputBytes": 686230,
+      "zipBytes": 170855,
+      "entries": [
+        "portrait-cutout.webp"
+      ],
+      "duration": 43.885,
+      "resultFrame": 39.086,
+      "backgroundEnd": 32.246,
+      "endCard": 41.47,
+      "accelerated": false,
+      "offline": true,
+      "foreignRequests": [],
+      "captions": [
+        {
+          "text": "Start with a sentence.",
+          "time": 0.012
+        },
+        {
+          "text": "Runs on your device. Nothing is uploaded.",
+          "time": 20.19
+        },
+        {
+          "text": "One photo, from original to finished ZIP.",
+          "time": 33.696
+        },
+        {
+          "text": "",
+          "time": 41.482
+        }
+      ],
+      "encodedDuration": 43.93333333333333
+    }
+  }
+}
