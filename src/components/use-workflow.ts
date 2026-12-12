@@ -5,6 +5,7 @@ import type { ToolData, ToolResult } from "@/lib/runner";
 import { transformLocally } from "@/lib/planner-client";
 import { accepts, kindLabels, toolDetails } from "@/lib/tools";
 import { parsePlan, type Plan } from "@/lib/workflow";
+import { countFilesProcessed } from "@/lib/file-total";
 
 type WorkerReply =
   | { type: "progress"; index: number }
@@ -27,6 +28,8 @@ export function useWorkflow() {
   const runningRef = useRef(false);
   const start = useRef(0);
   const stepStart = useRef(0);
+  const inputFiles = useRef<File[]>([]);
+  const countedFiles = useRef(new WeakSet<File>());
 
   useEffect(() => {
     mounted.current = true;
@@ -57,7 +60,15 @@ export function useWorkflow() {
     runningRef.current = false;
     if (!mounted.current) return;
     setResult(value);
-    if (value) setSeconds((performance.now() - start.current) / 1000);
+    if (value) {
+      setSeconds((performance.now() - start.current) / 1000);
+      const completed = inputFiles.current.filter((file) => {
+        if (countedFiles.current.has(file)) return false;
+        countedFiles.current.add(file);
+        return true;
+      });
+      countFilesProcessed(completed.length);
+    }
     setError(reason ?? "");
     setRunning(false);
     setToolProgress(undefined);
@@ -94,6 +105,7 @@ export function useWorkflow() {
     }
 
     const data: ToolData = input === "none" ? { kind: input } : draft!;
+    inputFiles.current = "files" in data ? data.files : [];
     start.current = performance.now();
     runningRef.current = true;
     setRunning(true);

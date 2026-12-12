@@ -8,13 +8,14 @@ import { legacyImageFormat } from "@/lib/image-convert-aliases";
 const filters = ["All tools", ...categories] as const;
 type Filter = Category | "All tools";
 
-export function ToolPalette({ onClose, onChoose, recents, settings }: {
+export function ToolPalette({ onClose, onChoose, recents, settings, initialCategory }: {
   onClose: () => void;
   onChoose: (id: ToolId) => void;
   recents: ToolId[];
   settings: ReactNode;
+  initialCategory?: string;
 }) {
-  const [filter, setFilter] = useState<Filter>("All tools");
+  const [filter, setFilter] = useState<Filter>(() => categories.find((category) => category === initialCategory) ?? "All tools");
   const [search, setSearch] = useState("");
   const [favorites, setFavorites] = useState(() => readToolList("favorites"));
   useEffect(() => { writeToolList("favorites", favorites); }, [favorites]);

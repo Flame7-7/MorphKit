@@ -3,23 +3,25 @@
 import { useEffect, useRef, useState } from "react";
 import type { FileKind, ToolId } from "@/lib/tools";
 import type { MorphKit as Workspace } from "./morphkit";
-import { commandPlaceholder, IdleSentence, MorphCard, useIdleSentence } from "./sentence-chrome";
-import { MostUsed, useMostUsed, WorkspaceFooter, WorkspaceNavigation } from "./workspace-navigation";
+import { commandPlaceholder, IdleSentence, MorphCard } from "./sentence-chrome";
+import { MostUsed, useMostUsed, WorkspaceFooter, WorkspaceIntro, WorkspaceNavigation } from "./workspace-navigation";
+import { HomeLinks, LazyDiscovery } from "./home-discovery";
+import { IdlePreview } from "./idle-preview";
 
 type Action = "focus" | "tools";
 
 type StarterTool = { id: ToolId; title: string; sentence: string; file?: { kind: FileKind; accept?: string } };
 
-export function LaunchMorphKit({ tool }: { tool?: StarterTool }) {
+export function LaunchMorphKit({ tool, stars }: { tool?: StarterTool; stars?: number }) {
   const [component, setComponent] = useState<typeof Workspace>();
   const [command, setCommand] = useState("");
+  const [category, setCategory] = useState("");
   const [action, setAction] = useState<Action>();
   const [files, setFiles] = useState<File[]>();
   const [shortcut, setShortcut] = useState<ToolId>();
   const { shortcuts } = useMostUsed();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(Boolean(tool && !tool.file));
-  const idle = useIdleSentence(!action && !tool);
   const pending = useRef<HTMLDivElement>(null);
   const picker = useRef<HTMLInputElement>(null);
 
@@ -32,7 +34,8 @@ export function LaunchMorphKit({ tool }: { tool?: StarterTool }) {
         event.preventDefault(); setAction("tools"); setLoading(true);
       }
     }
-    const query = new URL(window.location.href).searchParams.get("q");
+    const parameters = new URL(window.location.href).searchParams;
+    const query = parameters.get("q");
     const input = pending.current;
     const earlyCommand = tool ? "" : input?.textContent ?? "";
     if (earlyCommand || document.activeElement === input) {
@@ -42,14 +45,18 @@ export function LaunchMorphKit({ tool }: { tool?: StarterTool }) {
     } else if (query) {
       setCommand(query.slice(0, 500));
       setLoading(true);
+    } else if (parameters.has("category") && !tool) {
+      setCategory(parameters.get("category") ?? "");
+      setAction("tools");
+      setLoading(true);
     }
     const offline = process.env.NODE_ENV === "production" && "serviceWorker" in navigator ?
       window.setTimeout(() => {
         void navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => undefined);
-      }, 3500) : undefined;
+      }, 7500) : undefined;
     const search = window.setTimeout(() => {
       void import("@/lib/semantic-client").then(({ warmSemantic }) => warmSemantic()).catch(() => undefined);
-    }, 3200);
+    }, 8500);
     window.addEventListener("keydown", shortcut);
     return () => { clearTimeout(search); clearTimeout(offline); window.removeEventListener("keydown", shortcut); };
   }, [tool]);
@@ -67,7 +74,7 @@ export function LaunchMorphKit({ tool }: { tool?: StarterTool }) {
 
   if (component) {
     const Loaded = component;
-    return <Loaded initialTool={shortcut ?? tool?.id} initialCommand={command} initialFiles={files} activate={action} />;
+    return <Loaded initialTool={shortcut ?? tool?.id} initialCommand={command} initialFiles={files} activate={action} initialCategory={category} stars={stars} home={!tool} />;
   }
 
   function start(next: Action, value = command) {
@@ -81,7 +88,7 @@ export function LaunchMorphKit({ tool }: { tool?: StarterTool }) {
   }
 
   const kind = tool?.file?.kind;
-  return <main className="sentence-page"
+  return <main className="sentence-page" data-home={!tool || undefined}
     onDragOver={(event) => { if (event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
     onDrop={(event) => {
       if (!event.dataTransfer.files.length) return;
@@ -91,15 +98,17 @@ export function LaunchMorphKit({ tool }: { tool?: StarterTool }) {
     <WorkspaceNavigation onBrowse={() => { setShortcut(undefined); start("tools"); }} expanded={action === "tools"} />
     <div className="workbench" tabIndex={-1}>
     <section className="sentence-stage" aria-label="Command and tools">
+      {!tool && <WorkspaceIntro />}
       {tool && <h1 className="sr-only">{tool.title}</h1>}
       <MorphCard><div className="command-row"><div className="editor-frame">
-        {!command && !tool && <IdleSentence value={action ? commandPlaceholder : idle} />}
+        {!command && !tool && <IdleSentence value={commandPlaceholder} />}
         <div ref={pending} className="sentence-editor" role="textbox" aria-label="Describe a task" aria-placeholder={commandPlaceholder} aria-multiline="false"
           contentEditable suppressContentEditableWarning spellCheck={false} enterKeyHint="go"
           onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) event.preventDefault(); }}
           onFocus={() => start("focus")}
           onInput={(event) => start("focus", (event.currentTarget.textContent ?? "").slice(0, 500))}>{tool?.sentence}</div>
       </div></div>
+        {!tool && !action && <IdlePreview />}
         {kind && action !== "tools" && <section className="sentence-controls" aria-label="Workflow">
           <input ref={picker} className="sr-only" type="file" tabIndex={-1} aria-label="Select files"
             accept={tool.file?.accept} multiple onChange={(event) => {
@@ -112,12 +121,18 @@ export function LaunchMorphKit({ tool }: { tool?: StarterTool }) {
         </section>}
         {error && <p className="bar-message" role="alert">{error}</p>}
       </MorphCard>
+      {!tool && !action && <HomeLinks open={(value) => start("focus", value)} />}
       {!tool && !action && <MostUsed shortcuts={shortcuts} onChoose={(id) => {
         setShortcut(id);
         start("focus", "");
       }} />}
     </section>
     </div>
+    {!tool && <LazyDiscovery stars={stars} open={(value, browse) => {
+      if (browse) setCategory(value);
+      start(browse ? "tools" : "focus", browse ? "" : value);
+      window.scrollTo(0, 0);
+    }} />}
     <WorkspaceFooter />
   </main>;
 }

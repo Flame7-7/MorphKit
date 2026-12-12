@@ -21,7 +21,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const tool = await getTool(params);
   const title = tool.title + " | MorphKit";
   return { title, description: tool.description, openGraph: { title, description: tool.description, type: "website",
-    url: "/t/" + tool.id }, alternates: { canonical: "/t/" + tool.id } };
+    url: "/t/" + tool.id, images: [{ url: "/og/" + tool.id, width: 1200, height: 630, alt: tool.title }] },
+    twitter: { card: "summary_large_image", images: ["/og/" + tool.id] }, alternates: { canonical: "/t/" + tool.id } };
 }
 
 export default async function ToolPage({ params }: Props) {

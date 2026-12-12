@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export function useFileUrl(file: File) {
   const [current, setCurrent] = useState<{ file: File; url: string }>();
@@ -52,6 +52,23 @@ export function Comparison({ before, after }: { before: File; after: File }) {
   const original = useFileUrl(before);
   const result = useFileUrl(after);
   const [position, setPosition] = useState(56);
+  const interacting = useRef(false);
+  const sweeping = useRef(false);
+  useEffect(() => {
+    if (!original || !result || interacting.current || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    sweeping.current = true;
+    let frame = 0;
+    const start = performance.now();
+    function sweep(time: number) {
+      if (interacting.current) return;
+      const progress = Math.min(1, (time - start) / 1050);
+      setPosition(Math.round(56 + Math.sin(progress * Math.PI * 2) * 31));
+      if (progress < 1) frame = requestAnimationFrame(sweep);
+      else sweeping.current = false;
+    }
+    frame = requestAnimationFrame(sweep);
+    return () => { cancelAnimationFrame(frame); sweeping.current = false; };
+  }, [original, result]);
   return <section className="compare-panel" aria-label="Before and after">
     <div className="panel-heading"><h3>Before and after</h3><span>{Math.round(after.size / 1000)} KB output</span></div>
     <div className="compare-image" style={{ "--split": position + "%" } as React.CSSProperties}>
@@ -60,7 +77,9 @@ export function Comparison({ before, after }: { before: File; after: File }) {
       <div className="compare-divider" aria-hidden="true" />
       <span className="compare-label after">After</span><span className="compare-label before">Before</span>
       <input className="compare-range" type="range" min={0} max={100} value={position} aria-label="Compare before and after"
-        onChange={(event) => setPosition(Number(event.target.value))} />
+        onFocus={() => { interacting.current = true; if (sweeping.current) setPosition(56); }}
+        onPointerDown={() => { interacting.current = true; }} onKeyDown={() => { interacting.current = true; }}
+        onChange={(event) => { interacting.current = true; setPosition(Number(event.target.value)); }} />
     </div>
   </section>;
 }

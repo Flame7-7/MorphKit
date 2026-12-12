@@ -171,18 +171,18 @@ test("reduced motion disables the bar's height transition", async ({ page }) => 
   await expect(card).toHaveAttribute("data-mode", "none");
 });
 
-test("the 56px Inter command bar keeps results inside it and records tool use", async ({ page }) => {
+test("the 68px Inter command bar keeps results inside it and records tool use", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   const card = page.locator(".morph-card");
   const editor = page.getByRole("textbox", { name: "Describe a task" });
-  await expect(card).toHaveText("What do you want to do?");
-  await expect(page.locator(".command-row")).toHaveCSS("height", "56px");
+  await expect(card.locator(".idle-sentence")).toHaveText("What do you want to do?");
+  await expect(page.locator(".command-row")).toHaveCSS("height", "68px");
   await expect(editor).toHaveCSS("font-family", /^Inter/);
   await expect(editor).toHaveCSS("font-size", "20px");
   await expect(card.getByRole("button")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "MorphKit home" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Buy me a coffee" })).toHaveAttribute("href", /^https:\/\/(www\.)?buymeacoffee\.com\//);
+  await expect(page.locator(".workspace-header").getByRole("link", { name: "Buy me a coffee" })).toHaveAttribute("href", /^https:\/\/(www\.)?buymeacoffee\.com\//);
   const allTools = page.locator(".workspace-header").getByRole("button", { name: "All tools" });
   await allTools.click();
   await expect(page.getByRole("region", { name: "Tools", exact: true })).toBeVisible();
@@ -696,11 +696,12 @@ test("at 360px the light theme, suggestions and tool palette work from the keybo
   const command = page.getByRole("textbox", { name: "Describe a task" });
   const suggestions = page.getByRole("listbox", { name: "Command suggestions" });
   await expect(page.getByText("What do you want to do?", { exact: true })).toBeVisible();
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(247, 247, 245)");
-  await expect(command).toHaveCSS("font-size", "20px");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(250, 250, 250)");
+  await expect(command).toHaveCSS("font-size", "17px");
+  await expect(page.getByRole("link", { name: "Buy me a coffee" })).toBeVisible();
   expect(await page.evaluate(() => getComputedStyle(document.body, "::before").animationName)).toBe("none");
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
-  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(800);
+  expect(await page.locator(".home-discovery").evaluate((element) => element.getBoundingClientRect().top)).toBeGreaterThanOrEqual(800);
 
   await command.fill("pixlate");
   await expect(suggestions.getByRole("option", { name: /Pixelate image/ })).toBeVisible();
@@ -737,12 +738,13 @@ test("at 360px the light theme, suggestions and tool palette work from the keybo
 test("image results offer a draggable comparison and a ZIP of all transformed files", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/");
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(14, 14, 14)");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(0, 0, 0)");
   await page.getByRole("textbox", { name: "Describe a task" }).fill("Invert colors");
   const original = await fixtureImage(page);
   await page.getByLabel("Select files").setInputFiles([original, { ...original, name: "other.png" }]);
   const slider = page.getByRole("slider", { name: "Compare before and after" });
   await expect(slider).toBeVisible();
+  await expect(page.getByText("Files processed on this device: 2", { exact: true })).toBeAttached();
   await slider.focus();
   await slider.press("ArrowRight");
   await expect(slider).toHaveValue("57");

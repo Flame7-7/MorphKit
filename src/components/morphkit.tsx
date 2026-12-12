@@ -25,7 +25,11 @@ import { readToolList, writeToolList } from "./tool-history";
 import { ToolPalette } from "./tool-palette";
 import { usePlannerDownload } from "./use-planner-download";
 import { useWorkflow } from "./use-workflow";
-import { MostUsed, useMostUsed, WorkspaceFooter, WorkspaceNavigation } from "./workspace-navigation";
+import { MostUsed, useMostUsed, WorkspaceFooter, WorkspaceIntro, WorkspaceNavigation } from "./workspace-navigation";
+import { HomeLinks, LazyDiscovery } from "./home-discovery";
+import { ShareActions } from "./share-actions";
+import { recipes } from "@/data/recipes";
+import { IdlePreview } from "./idle-preview";
 
 type Match = { command: string; plan: Plan; source: Source };
 type Notice = { text: string; error?: boolean };
@@ -38,17 +42,23 @@ function needsSmartPlan(command: string, input?: Parameters<typeof scoreSentence
   catch { return true; }
 }
 
-export function MorphKit({ initialTool: requestedTool, initialCommand = "", initialFiles, activate }: {
+export function MorphKit({ initialTool: requestedTool, initialCommand = "", initialFiles, activate, initialCategory, stars, home }: {
   initialTool?: ToolId;
   initialCommand?: string;
   initialFiles?: File[];
   activate?: "focus" | "tools";
+  initialCategory?: string;
+  stars?: number;
+  home?: boolean;
 }) {
   const initialTool = requestedTool && toolIds.includes(requestedTool) ? requestedTool : undefined;
   const initial = initialCommand || (initialTool ? starterSentence(initialTool) : "");
+  const initialRecipe = recipes.find(({ command }) => command === initial);
   const [prompt, setPrompt] = useState(initial);
-  const [match, setMatch] = useState<Match | undefined>(() => initialTool && !initialCommand
-    ? { command: initial.trim(), plan: starterPlan(initialTool), source: "manual" } : undefined);
+  const [match, setMatch] = useState<Match | undefined>(() => initialRecipe
+    ? { command: initial, plan: scoreSentence(initial), source: "manual" }
+    : initialTool && !initialCommand
+      ? { command: initial.trim(), plan: starterPlan(initialTool), source: "manual" } : undefined);
   const [draft, setDraft] = useState<ToolData>();
   const download = usePlannerDownload();
   const [showModelOffer, setShowModelOffer] = useState(false);
@@ -71,6 +81,7 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
   }, []);
   const [lookup, setLookup] = useState("");
   const [browse, setBrowse] = useState(false);
+  const [browseCategory, setBrowseCategory] = useState(initialCategory);
   const [highlight, setHighlight] = useState(0);
   const [recents, setRecents] = useState(() => readToolList("recents"));
   const [focused, setFocused] = useState(false);
@@ -96,7 +107,7 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
   const pending = useRef<AbortController | null>(null);
   const proposed = useRef<AbortController | null>(null);
   const local = useRef<{ command: string; task: Promise<Plan | undefined>; abort: AbortController } | null>(null);
-  const pinned = useRef(initialTool && !initialCommand ? initial.trim() : "");
+  const pinned = useRef(initialRecipe || initialTool && !initialCommand ? initial.trim() : "");
   const query = prompt.trim();
   const inline = useMemo(() => inlineIntent(query), [query]);
   const active = useMemo(() => match?.command === query ? { ...match, plan: canonicalImagePlan(match.plan) } : undefined, [match, query]);
@@ -114,7 +125,7 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
   useEffect(() => {
     if (now.result && resultTool) recordResult(resultTool);
   }, [now.result, resultTool]);
-  const idle = useIdleSentence(!prompt && !focused && !browse);
+  const idle = useIdleSentence(!home && !prompt && !focused && !browse);
   const nodes = useMemo(() => {
     if (plan?.steps[0].tool !== "unitLength" || !inline?.text) return sentenceNodes(prompt, plan);
     const parts = /^(\s*)(-?\d+(?:\.\d+)?)(\s*)(\w+)(\s+(?:to|in)\s+)(\w+)(\s*)$/i.exec(prompt);
@@ -576,7 +587,7 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
   const fileResult = now.result?.kind === "text" ? undefined : now.result;
   const intermediate = previewStep === undefined ? undefined : now.artifacts[previewStep]?.data;
 
-  return <main className="sentence-page" data-dragging={dragging || undefined}
+  return <main className="sentence-page" data-home={home || undefined} data-active={Boolean(plan) || undefined} data-dragging={dragging || undefined}
     onFocusCapture={(event) => { if (event.target === editor.current) setFocused(true); }}
     onBlurCapture={(event) => { if (event.target === editor.current) setFocused(false); }}
     onDragOver={(event) => {
@@ -593,17 +604,33 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
       void attach(Array.from(event.dataTransfer.files));
     }}>
     <WorkspaceNavigation onBrowse={() => {
+      setBrowseCategory(undefined);
       setBrowse(!browse);
       if (browse) focusEditor();
-    }} expanded={browse} />
+    }} expanded={browse} morph={plan?.steps[0].tool} />
     <div className="workbench" tabIndex={-1}>
     <section className="sentence-stage" aria-label="Command and tools">
-      {initialTool && !now.result && <h1 className="sr-only">{toolDetails(initialTool).title}</h1>}
-      <MorphCard mode={mode}>
+      {home && !plan && <WorkspaceIntro />}
+      {!home && initialTool && !now.result && <h1 className="sr-only">{toolDetails(initialTool).title}</h1>}
+      <MorphCard mode={browse ? "browse" : mode}>
         {plannerProgress && !plan && <div className="top-progress" aria-hidden="true">
           <span style={{ transform: "scaleX(" + plannerProgress.progress + ")" }} /></div>}
-        {browse && <ToolPalette onClose={() => { setBrowse(false); focusEditor(); }} onChoose={chooseTool} recents={recents} settings={settings} />}
-        <div className="command-row" hidden={browse}><SentenceEditor editor={editor} text={prompt} nodes={nodes} idle={idle} maxLength={MAX_PROMPT}
+        {browse && <>
+          <div className="command-tabs" role="tablist" aria-label="Command bar">
+            <button type="button" role="tab" aria-selected={false} aria-controls="command-editor-panel" tabIndex={-1}
+              onClick={() => { setBrowse(false); focusEditor(); }}>Command</button>
+            <button id="command-tools-tab" type="button" role="tab" aria-selected={true} aria-controls="command-tools-panel"
+              onKeyDown={(event) => {
+                if (["ArrowLeft", "ArrowRight", "Home", "Escape"].includes(event.key)) {
+                  event.preventDefault(); setBrowse(false); focusEditor();
+                }
+              }}>All tools</button>
+          </div>
+          <div id="command-tools-panel" role="tabpanel" aria-labelledby="command-tools-tab">
+            <ToolPalette key={browseCategory} initialCategory={browseCategory} onClose={() => { setBrowse(false); focusEditor(); }} onChoose={chooseTool} recents={recents} settings={settings} />
+          </div>
+        </>}
+        <div id="command-editor-panel" className="command-row" hidden={browse}><SentenceEditor editor={editor} text={prompt} nodes={nodes} idle={idle} maxLength={MAX_PROMPT}
           activeDescendant={visibleAlternatives[highlight] ? "alternative-" + highlight : undefined}
           progress={progress} history={history} snapshot={active} onEdit={(value, restored, pasted) => {
             editCommand(value, pasted);
@@ -620,6 +647,7 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
               {files.length > 0 && <small aria-hidden="true">{Math.max(1, Math.round(files.reduce((sum, file) => sum + file.size, 0) / 1000))} KB</small>}
             </button> : null} />
         </div>
+        {home && !prompt && !focused && !browse && <IdlePreview />}
         {!browse && plan && first && <section className="sentence-controls" aria-label="Workflow">
           {(stepTool && stepTool.beta || stepId === "imageUpscale2x") && <p className="quiet-status">
             {stepTool && stepTool.beta && <strong>Beta · </strong>}{stepTool && stepTool.description}</p>}
@@ -757,9 +785,20 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
         </div>}
         {!browse && !plan && notice && <p className="bar-message" role={notice.error ? "alert" : "status"}>{notice.text}</p>}
       </MorphCard>
+      {!browse && query && <ShareActions key={query} command={query} result={now.result} />}
+      {home && !browse && !query && <HomeLinks open={(value) => {
+        setCommand(value);
+        pin(value, scoreSentence(value), "manual");
+        focusEditor();
+      }} />}
       {!browse && !query && <MostUsed shortcuts={shortcuts} onChoose={(id) => void chooseTool(id)} />}
     </section>
     </div>
+    {home && <LazyDiscovery stars={stars} open={(value, category) => {
+      if (category) { setBrowseCategory(value); setBrowse(true); }
+      else { setBrowse(false); setCommand(value); focusEditor(); }
+      window.scrollTo(0, 0);
+    }} />}
     <WorkspaceFooter menu={<details><summary>Corrections</summary><button type="button" className="quiet" onClick={exportCorrections}>Export my corrections</button></details>} />
   </main>;
 }

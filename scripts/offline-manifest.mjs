@@ -7,7 +7,7 @@ const candidates = files
   .filter((entry) => entry.isFile() && /\.(js|css|woff2?|ttf)$/.test(entry.name))
   .map((entry) => (entry.parentPath + "/" + entry.name).replaceAll("\\", "/").replace(/^\.next\//, "/_next/"))
   .sort();
-const publicAssets = ["/icon.svg", "/search/index.json", "/search/index.i8"];
+const publicAssets = ["/icon.svg", "/search/index.json", "/search/index.i8", "/demo/background-preview.mp4"];
 for (const url of candidates) {
   if (/\/(?:heavy-|morphkit-local-planner\.)/.test(url)) continue;
   if (url.endsWith(".js")) {
