@@ -184,7 +184,7 @@ async function take(browser, origin, name, square) {
     await expect(slider).toBeVisible();
     await page.locator(".compare-after img").evaluate((img) => img.decode());
     if (tryOffline) await context.setOffline(false);
-    await caption(slow ? "One photo, from original to finished ZIP." : "368 tools. Zero uploads.");
+    await caption(slow ? "One photo, from original to finished ZIP." : "373 tools. Zero uploads.");
     const bounds = await slider.boundingBox();
     const sliderAt = (fraction) => c.move(bounds.x + bounds.width * fraction, bounds.y + bounds.height / 2, slow ? 1050 : 630);
     await sliderAt(.56);

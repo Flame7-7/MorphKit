@@ -47,7 +47,7 @@ export function HomeLinks({ open, choose }: { open: (command: string) => void; c
         </span>
       </span>
       <span aria-hidden="true">·</span><span>No uploads</span><span aria-hidden="true">·</span>
-      <a href="https://github.com/Flame7-7/MorphKit">Open source</a>
+      <span>No account needed</span>
     </div>
     <section className="home-recipes" aria-label="Try one">
       <header className="topic-bar">
@@ -76,7 +76,7 @@ export function HomeLinks({ open, choose }: { open: (command: string) => void; c
   </>;
 }
 
-type DiscoveryProps = { open: (command: string, category?: boolean) => void; stars?: number };
+type DiscoveryProps = { open: (command: string, category?: boolean) => void };
 
 export function LazyDiscovery(props: DiscoveryProps) {
   const boundary = useRef<HTMLDivElement>(null);

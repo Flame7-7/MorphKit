@@ -214,18 +214,18 @@ Run `npm run demo:record` to build, serve, record, and verify the launch demo. [
 
 ## Licensing and credits
 
-MorphKit is MIT-licensed. ShapeShift inspired the command interface, and JellyKit inspired browser-local utilities. MorphKit contains its own implementations and design. [ShapeShift license](https://raw.githubusercontent.com/anishfn/shapeshift/main/LICENSE) · [JellyKit](https://jellykit.site/).
+MorphKit is MIT-licensed. ShapeShift inspired the command interface, and JellyKit inspired browser-local utilities. MorphKit contains its own implementations and design. [JellyKit](https://jellykit.site/).
 
 | Component | License |
 | --- | --- |
-| TypeSafe JavaScript SDK | MIT. [SDK repository](https://github.com/typesafe-ai/typesafe-sdk-js) |
-| WebLLM, Qwen2.5 1.5B, MODNet, BlazeFace, English tessdata_fast | Apache-2.0. Bundled model notices are under `public/models`. [Qwen model](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct) · [MODNet](https://huggingface.co/Xenova/modnet) · [English OCR data](https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0) |
-| PDF.js, Tesseract.js, MediaPipe, jsQR 1.4.0 | Apache-2.0. [PDF.js](https://github.com/mozilla/pdf.js) · [jsQR](https://github.com/cozmo/jsQR) |
-| js-yaml 5.5.0, fast-xml-parser 5.12.1, Marked 18.4.0 | MIT. [js-yaml](https://github.com/nodeca/js-yaml) · [fast-xml-parser](https://github.com/NaturalIntelligence/fast-xml-parser) · [Marked](https://github.com/markedjs/marked) |
-| Prettier 3.10.2, noble-hashes 2.0.1, gifenc 1.0.3 | MIT. [Prettier](https://github.com/prettier/prettier) · [noble-hashes](https://github.com/paulmillr/noble-hashes) · [gifenc](https://github.com/mattdesl/gifenc) |
-| JsBarcode 3.12.3 | MIT. [JsBarcode](https://github.com/lindell/JsBarcode) |
-| Terser 5.44.1 | BSD-2-Clause. [Terser](https://github.com/terser/terser) |
+| TypeSafe JavaScript SDK | MIT. |
+| WebLLM, Qwen2.5 1.5B, MODNet, BlazeFace, English tessdata_fast | Apache-2.0. Bundled model notices are under `public/models`. [Qwen model](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct) · [MODNet](https://huggingface.co/Xenova/modnet) |
+| PDF.js, Tesseract.js, MediaPipe, jsQR 1.4.0 | Apache-2.0. |
+| js-yaml 5.5.0, fast-xml-parser 5.12.1, Marked 18.4.0 | MIT. |
+| Prettier 3.10.2, noble-hashes 2.0.1, gifenc 1.0.3 | MIT. |
+| JsBarcode 3.12.3 | MIT. |
+| Terser 5.44.1 | BSD-2-Clause. |
 | Inter and JetBrains Mono Variable | SIL OFL 1.1, self-hosted through Fontsource. [Inter](https://fontsource.org/fonts/inter) · [JetBrains Mono](https://fontsource.org/fonts/jetbrains-mono) |
-| ffmpeg.wasm | MIT JavaScript wrapper. Its single-thread core incorporates FFmpeg and codec libraries under separate licenses, including GPL components. [Wrapper and build sources](https://github.com/ffmpegwasm/ffmpeg.wasm) · [FFmpeg licensing](https://ffmpeg.org/legal.html) |
+| ffmpeg.wasm | MIT JavaScript wrapper. Its single-thread core incorporates FFmpeg and codec libraries under separate licenses, including GPL components. [FFmpeg licensing](https://ffmpeg.org/legal.html) |
 
 The bundled portrait used in browser tests is a MorphKit asset. Additional dependency notices are distributed with the relevant packages.

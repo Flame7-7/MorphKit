@@ -10,7 +10,7 @@
       "format": "yuv420p",
       "audio": "aac",
       "fastStart": true,
-      "bytes": 799590,
+      "bytes": 794744,
       "duration": 30.378
     },
     "square": {
@@ -21,7 +21,7 @@
       "format": "yuv420p",
       "audio": "aac",
       "fastStart": true,
-      "bytes": 747999,
+      "bytes": 740421,
       "duration": 30.442
     },
     "repeat": {
@@ -36,7 +36,7 @@
       "duration": 30.442
     }
   },
-  "gifBytes": 532246,
+  "gifBytes": 568702,
   "gifWidth": 720,
   "repeatDeviationSeconds": {
     "encodedDuration": 0.06666666666666643,

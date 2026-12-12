@@ -15,7 +15,7 @@ type Action = "focus" | "tools";
 
 type StarterTool = { id: ToolId; title: string; sentence: string; file?: { kind: FileKind; accept?: string } };
 
-export function LaunchMorphKit(props: { tool?: StarterTool; stars?: number }) {
+export function LaunchMorphKit(props: { tool?: StarterTool }) {
   const [start,setStart]=useState<StudioStart>();
   useEffect(()=>{
     const view=new URL(location.href).searchParams.get("studio");
@@ -36,7 +36,7 @@ export function LaunchMorphKit(props: { tool?: StarterTool; stars?: number }) {
   </>;
 }
 
-function Launcher({ tool, stars }: { tool?: StarterTool; stars?: number }) {
+function Launcher({ tool }: { tool?: StarterTool }) {
   const [component, setComponent] = useState<typeof Workspace>();
   const [command, setCommand] = useState("");
   const [category, setCategory] = useState("");
@@ -99,7 +99,7 @@ function Launcher({ tool, stars }: { tool?: StarterTool; stars?: number }) {
   useFilePaste(attach, !component);
   if (component) {
     const Loaded = component;
-    return <Loaded initialTool={shortcut ?? tool?.id} initialCommand={command} initialFiles={files} activate={action} initialCategory={category} stars={stars} home={!tool} />;
+    return <Loaded initialTool={shortcut ?? tool?.id} initialCommand={command} initialFiles={files} activate={action} initialCategory={category} home={!tool} />;
   }
 
   function start(next: Action, value = command) {
@@ -153,7 +153,7 @@ function Launcher({ tool, stars }: { tool?: StarterTool; stars?: number }) {
       }} />}
     </section>
     </div>
-    {!tool && <LazyDiscovery stars={stars} open={(value, browse) => {
+    {!tool && <LazyDiscovery open={(value, browse) => {
       if (browse) setCategory(value);
       start(browse ? "tools" : "focus", browse ? "" : value);
       window.scrollTo(0, 0);

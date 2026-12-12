@@ -7,7 +7,6 @@
   background: radial-gradient(ellipse at 50% 24%, light-dark(#fff9, #ffffff08), transparent 66%);
 }
 .trust-line i[data-online="true"] { background: var(--focus); border-color: var(--focus); }
-.trust-line a { text-underline-offset: 3px; text-decoration-color: var(--line); }
 .home-recipes { margin: 22px 0 4px; }
 .topic-bar { margin-bottom: 10px; display: flex; align-items: center; gap: 12px; }
 .topic-bar h2 { flex: 1; }

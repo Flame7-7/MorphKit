@@ -108,8 +108,10 @@ export async function camera(page, square, slow) {
       card.id = "launch-end";
       card.innerHTML = `<div><header><img src="/icon.svg" width="48" height="48" alt="">MorphKit</header>
         <h1>A command bar that becomes the tool you meant.</h1>
-        <p>Runs 100% in your browser</p><p class="launch-links"><span></span>github.com/Flame7-7/MorphKit</p></div>`;
-      if (site) card.querySelector("span").append(site, document.createElement("br"));
+        <p>Runs 100% in your browser</p><p class="launch-links"></p></div>`;
+      const link = card.querySelector(".launch-links");
+      if (site) link.textContent = site;
+      else link.remove();
       document.body.append(card);
     }, site);
   }

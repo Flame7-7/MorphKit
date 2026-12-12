@@ -37,7 +37,7 @@ const available = toolIds.filter((id) => !legacyImageFormat(id));
 const counts = Object.fromEntries(categories.map((category) =>
   [category, available.filter((id) => toolDetails(id).category === category).length]));
 
-export function DiscoverySections({ open, stars }: { open: (command: string, category?: boolean) => void; stars?: number }) {
+export function DiscoverySections({ open }: { open: (command: string, category?: boolean) => void }) {
   const online = useConnection();
   return <>
     <section aria-labelledby="toolbox-heading">
@@ -72,8 +72,7 @@ export function DiscoverySections({ open, stars }: { open: (command: string, cat
         <li><h3>On-device</h3><p>Disconnect to test it.</p>
           <p role="status">{online === undefined ? "Checking connection" : online ? "Browser online" : "Browser offline"}</p></li>
         <li><h3>{available.length} tools</h3><p>Counted from the current tool library.</p></li>
-        <li><h3>Open source</h3>{stars !== undefined && <p>{stars.toLocaleString("en")} GitHub stars</p>}
-          <a href="https://github.com/Flame7-7/MorphKit">Read the source on GitHub</a></li>
+        <li><h3>Reusable recipes</h3><p>Save your steps in Studio and run them on the next batch.</p></li>
       </ul>
     </section>
   </>;

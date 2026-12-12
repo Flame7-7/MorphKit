@@ -18,9 +18,9 @@ The image receipt displayed **PNG → ZIP · 170.9 KB · -75%**. The source PNG 
 
 | Output | Resolution | Duration | Size |
 | --- | --- | ---: | ---: |
-| Landscape | 1920 × 1080 | 30.378 s | 799,590 bytes |
-| Square | 1080 × 1080 | 30.442 s | 747,999 bytes |
-| README GIF | 720 px wide | | 532,246 bytes |
+| Landscape | 1920 × 1080 | 30.378 s | 794,744 bytes |
+| Square | 1080 × 1080 | 30.442 s | 740,421 bytes |
+| README GIF | 720 px wide | | 568,702 bytes |
 
 Both MP4s passed FFprobe checks for 30 fps, H.264, yuv420p and AAC. Both files have the MP4 index before the media data for fast start. The AAC track is silent. The two landscape takes, recorded in separate Chromium contexts, differed by at most 0.414 s at the measured checkpoints. Playwright observed zero off-origin HTTP requests in all three takes.
 
@@ -46,4 +46,4 @@ I extracted and viewed frames at 1, 8, 14, 20, 25 and 29 seconds from each expor
 
 ## Release notes
 
-The end card uses the GitHub repository URL. A public production URL could not be verified, and the repository currently requires GitHub access. Set `MORPHKIT_DEMO_SITE_URL` to include a public deploy URL when re-recording. The delivered cuts use light mode. Dark-mode capture is available as a flag and was outside this visual review.
+The current end card shows the product name without a repository URL. Set `MORPHKIT_DEMO_SITE_URL` to include a public deploy URL when re-recording. The delivered cuts use light mode. Dark-mode capture is available as a flag and was outside this visual review.

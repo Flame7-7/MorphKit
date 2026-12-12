@@ -10,7 +10,7 @@
       "format": "yuv420p",
       "audio": "aac",
       "fastStart": true,
-      "bytes": 859584,
+      "bytes": 835471,
       "duration": 43.541
     },
     "square": {
@@ -21,7 +21,7 @@
       "format": "yuv420p",
       "audio": "aac",
       "fastStart": true,
-      "bytes": 828914,
+      "bytes": 823552,
       "duration": 43.946
     }
   },

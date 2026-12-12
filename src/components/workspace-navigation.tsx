@@ -152,8 +152,6 @@ export function WorkspaceFooter({ menu }: { menu?: React.ReactNode }) {
   }, []);
   return <footer className="workspace-footer">
     {menu}
-    <a href="https://github.com/Flame7-7/MorphKit">GitHub</a>
-    <a href="https://github.com/Flame7-7/MorphKit/blob/main/LICENSE">MIT license</a>
     <span>Files stay on this device. No uploads.</span>
     <span>Files processed on this device: {count}</span>
   </footer>;

@@ -54,13 +54,12 @@ function needsSmartPlan(command: string, input?: Parameters<typeof scoreSentence
   catch { return true; }
 }
 
-export function MorphKit({ initialTool: requestedTool, initialCommand = "", initialFiles, activate, initialCategory, stars, home }: {
+export function MorphKit({ initialTool: requestedTool, initialCommand = "", initialFiles, activate, initialCategory, home }: {
   initialTool?: ToolId;
   initialCommand?: string;
   initialFiles?: File[];
   activate?: "focus" | "tools";
   initialCategory?: string;
-  stars?: number;
   home?: boolean;
 }) {
   const initialTool = requestedTool && toolIds.includes(requestedTool) ? requestedTool : undefined;
@@ -890,7 +889,7 @@ export function MorphKit({ initialTool: requestedTool, initialCommand = "", init
       {!browse && !query && <MostUsed shortcuts={shortcuts} onChoose={(id) => void chooseTool(id)} />}
     </section>
     </div>
-    {home && <LazyDiscovery stars={stars} open={(value, category) => {
+    {home && <LazyDiscovery open={(value, category) => {
       if (category) { setBrowseCategory(value); setBrowse(true); }
       else { setBrowse(false); setCommand(value); focusEditor(); }
       window.scrollTo(0, 0);
