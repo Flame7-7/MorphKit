@@ -1,0 +1,27 @@
+1
+00:00:00,000 --> 00:00:02,400
+What if one command bar could edit your files?
+
+2
+00:00:02,400 --> 00:00:11,200
+Type the task. Drop in a photo.
+
+3
+00:00:11,200 --> 00:00:16,800
+Convert a value. Flip the units.
+
+4
+00:00:16,800 --> 00:00:24,600
+Paste a CSV. Sort the rows. Export your view.
+
+5
+00:00:24,600 --> 00:00:30,900
+One photo. Three sizes for the feed and stories.
+
+6
+00:00:30,900 --> 00:00:38,500
+Run a reusable recipe. Download one ZIP.
+
+7
+00:00:38,500 --> 00:00:42,000
+MorphKit. 373 tools. One command bar.

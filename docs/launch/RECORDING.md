@@ -1,5 +1,11 @@
 # Record the MorphKit launch demo
 
+## Studio video for X
+
+Run `npm run demo:studio` from the repository root with the browser and FFmpeg prerequisites below. The script starts the production build on loopback port 7398, warms four real workflows and captures them in Chrome with external requests blocked. It holds final frames between cuts, checks that the downloaded ZIP has three images, and writes the landscape MP4 and SRT in `docs/launch/studio/`. The cursor, lower captions and end card are recording overlays. The AAC track is silent. Generate the poster with `ffmpeg -ss 10.7 -i docs/launch/studio/morphkit-studio-x.mp4 -frames:v 1 -q:v 2 docs/launch/studio/thumbnail.jpg`.
+
+## Earlier launch cuts
+
 From the repository root, run `npm run demo:record`. It builds MorphKit, starts `next start` on a free loopback port, records two landscape takes and one square take, and verifies the exports.
 
 ## Requirements

@@ -22,6 +22,7 @@
     "eval:parser": "tsx scripts/eval-parser.ts",
     "eval:parser:heldout": "tsx scripts/eval-parser-heldout.ts",
     "check:bundle": "node scripts/check-bundle.mjs",
+    "demo:studio": "npm run build && node scripts/demo/studio.mjs",
     "demo:record": "npm run build && node scripts/demo/record.mjs"
   },
   "dependencies": {

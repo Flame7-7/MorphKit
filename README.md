@@ -2,15 +2,35 @@
 
 AI file toolbox that runs entirely in your browser. No uploads, no API keys.
 
-Type a sentence to build a workflow across 368 tools for images, PDFs, media, text, developer tasks, and calculations.
+Type a sentence to build a workflow across 373 tools for images, PDFs, media, text, developer tasks, and calculations.
 
-[Watch four live commands in 43 seconds](docs/launch/showcase/demo.mp4) to see MorphKit process a photo offline, convert units, generate a UUID, and format JSON. [Square cut](docs/launch/showcase/demo-square.mp4) · [Captions](docs/launch/showcase/captions.srt) · [Single-workflow walkthrough](docs/launch/slow/demo.mp4) · [GIF preview](docs/launch/demo.gif)
+[**Watch MorphKit Studio in 42 seconds**](docs/launch/studio/morphkit-studio-x.mp4) · [Captions](docs/launch/studio/captions.srt) · [Recording instructions](docs/launch/RECORDING.md)
 
-[![MorphKit shows the original portrait and the cutout side by side](docs/launch/showcase/thumbnail.png)](docs/launch/showcase/demo.mp4)
+[![MorphKit Studio editing a portrait](docs/launch/studio/thumbnail.jpg)](docs/launch/studio/morphkit-studio-x.mp4)
 
-![MorphKit desktop workspace showing the before and after of a photo workflow](docs/morphkit-desktop.png)
+[Watch the original four live commands in 43 seconds](docs/launch/showcase/demo.mp4) to see MorphKit process a photo offline, convert units, generate a UUID, and format JSON. [Square cut](docs/launch/showcase/demo-square.mp4) · [Captions](docs/launch/showcase/captions.srt) · [Single-workflow walkthrough](docs/launch/slow/demo.mp4) · [GIF preview](docs/launch/demo.gif)
 
-[Dark desktop screenshot](docs/morphkit-desktop-dark.png) · [Mobile screenshot](docs/morphkit-mobile.png)
+![MorphKit command bar, file picker and local shortcuts](docs/file-home.png)
+
+[Mobile homepage](docs/file-home-mobile.png) · [Photo editor](docs/photo-editor.png) · [Data table](docs/table-preview.png)
+
+## Open Studio
+
+Choose **Open Studio** on the command bar or **Edit workflow** beneath a recognized command. On phones, the menu next to the workspace title switches editors. Use **Full screen** for a larger canvas. Export edits before switching editors.
+
+[![The YouTube recipe after a real local run](docs/studio-1280.png)](docs/studio-1280.png)
+
+[Phone layout](docs/studio-360.png)
+
+- **Workflows** lets you drag or move up to six compatible steps. Select a finished step to inspect its output. Undo and redo cover step and setting changes. Save recipes by name, remember tool settings or opt in to a local draft.
+- **YouTube thumbnail** cuts out a portrait, fills the background, resizes, adds editable headline text and exports JPEG. **Social media pack** creates square, 4∶5 and 9∶16 JPEGs in a ZIP. **Document submission** adjusts contrast, compresses the page images and runs English OCR with automatic deskew to keep text searchable in the PDF.
+- **Batch** processes files individually, including a chosen folder of up to 250 files and 300 MiB. Normal per-file tool limits apply. Cancel or retry individual entries and download results separately or as a ZIP up to 150 MiB. Use {name}, {n}, {tool}, {result} and {part} in filenames. Folder paths are flattened.
+- **Photo** supports freeform cropping, drawing, text and background replacement. **PDF** fills standard form fields, places signature marks and images, and compares rendered pages. Marks do not provide certificate signing.
+- **Media** edits up to four playable audio or video files of the same kind, 48 MiB total. Split and reorder clips, change speed, add one burned-in subtitle per video clip, adjust fades, normalize and reduce noise. Export up to 12 clips or 10 minutes as WAV or MP4 at up to 1280 pixels on the long edge.
+- **Documents** previews Markdown, reads English text from scans, and exports passive HTML, plain PDF, Markdown or text. **Developer** offers a JSON tree, code comparison and a worker-backed regex playground. **Design** includes gradients, contrast checks and a restricted inline SVG editor. **Data** edits tables, charts values and removes duplicates.
+- **Preferences** sets your starting category and shortcuts, manages offline packs and offers installation where supported. The installed app can register as a file opener in browsers supporting the File Handling API. You can always use the file picker.
+
+Saved recipes include settings, such as captions, but exclude source files and input text. Opt-in text workspace drafts include your text in local browser storage. Export before clearing site data. Photo, PDF and media sessions are temporary.
 
 ## Use the morphing command card
 
@@ -24,7 +44,7 @@ Type a tool name or a task into the command bar. When a list of matches appears,
 
 Select **All tools** or press **/** from the empty command bar to search the catalogue or open privacy and planner settings. **Most used** ranks tools by completed runs in this browser and shows starter tools when there is no history. **Ctrl+K** or **⌘K** focuses the editor. **Tab** moves between controls and **Escape** clears the command.
 
-The footer link opens Cornellia’s Buy Me a Coffee profile. Set `NEXT_PUBLIC_MORPHKIT_COFFEE_URL` before building to use another profile.
+The header link opens Cornellia’s Buy Me a Coffee profile. Set `NEXT_PUBLIC_MORPHKIT_COFFEE_URL` before building to use another profile.
 
 | Try this command | What it does |
 | --- | --- |
@@ -32,6 +52,33 @@ The footer link opens Cornellia’s Buy Me a Coffee profile. Set `NEXT_PUBLIC_MO
 | `Remove the background, crop to a square, compress to 200KB, then zip it` | Runs a four-step image workflow and returns a ZIP. |
 | `Find and replace 'draft' with 'final' in text` | Turns both quoted strings into editable controls and replaces matches in the input. |
 | `Convert this video to GIF` | Converts a video with the browser's FFmpeg runtime. |
+
+## Pick a workspace
+
+The homepage offers 66 shortcuts across 11 categories. Choose a category beside Recipes, or use the category menu on a phone. All tools still opens the full catalog.
+
+| Try | What you can do |
+| --- | --- |
+| `Edit photos` | Adjust brightness, contrast and saturation, center-crop, rotate, mirror and export a batch. Save individual images or download a ZIP. |
+| `Trim audio` or `Trim video` | Preview a selected range when working with one playable file. Start and end are whole seconds in the first ten minutes. |
+| `CSV to JSON` or `JSON to CSV` | Search rows, sort by a column, and save a filtered CSV. The original output stays available. |
+| `10 kg to pounds`, `100 C to F`, `2 GB to MB` | Convert directly in the command bar. Swap units while keeping the input number. |
+| `Generate random color palette` | Copy individual swatches or save CSS custom properties. |
+| `Clean whitespace` | Apply a text transformation, save the result or send it to a second tool, such as Remove duplicate lines. |
+
+The table preview handles delimited results and JSON arrays of objects up to one million characters and 100 columns. JSON previews also have a 250,000-cell limit. **Save view as CSV** exports all matching rows and prefixes formula-like cells with an apostrophe. The standard save action preserves the original result.
+
+## Start with a file
+
+Choose files in the command bar, drop them anywhere, or paste a screenshot. MorphKit suggests actions based on the file type and how many files you picked. For example, one PDF offers editing and organizing, while several PDFs offer merging. For CSV, JSON, TXT, LOG and Markdown files up to 1 MB, choose a text action to read the file into the input pane. File contents stay separate from the command.
+
+- **Organize PDF pages** handles one document of up to 500 pages. Drag pages or select a thumbnail and use Move earlier, Move later, Rotate, Duplicate, Delete and Undo. Save a new copy. Bookmarks, interactive forms and digital signatures may be lost.
+- **Edit PDF** adds text, highlights and hand-drawn marks. It leaves existing text in place. Typed notes support Western European characters. Handwriting is a visual mark only. For sensitive content, use the separate redaction tool and verify the exported file.
+- **Use result in another tool** passes output files directly to the next tool in memory. Download any copies you want to keep before leaving the page.
+
+![Five-page PDF arranged in the MorphKit page organizer](docs/pdf-organizer.png)
+
+Switch between **Most used**, **Recent** and **Favorites** on the homepage. Use **Save** in All tools to add a favorite. These lists store tool preferences in this browser and contain no file content.
 
 ## Run locally
 
@@ -59,8 +106,8 @@ Open the production app once over localhost or HTTPS to let the service worker c
 
 | Category | Tools | Examples |
 | --- | ---: | --- |
-| Images | 61 | Background removal, ICO, filters, sprites, animated GIF, and QR reading |
-| PDF | 28 | Page numbers, raster compression, N-up, OCR, and searchable text redaction (beta) |
+| Images | 63 | Batch photo editor, background removal, ICO, filters, sprites, animated GIF, and QR reading |
+| PDF | 31 | Visual page organization, annotations, page numbers, raster compression, N-up, OCR, and searchable text redaction (beta) |
 | Text | 55 | Case conversion, word frequency, cleanup, and line diff |
 | Developer | 59 | YAML and XML conversion, checksums, regex, and code formatting |
 | Files | 12 | ZIP, file hashes, renaming, and deduplication |
@@ -70,7 +117,7 @@ Open the production app once over localhost or HTTPS to let the service worker c
 | Color | 15 | Channel conversion, contrast, and palettes |
 | Generators | 22 | UUIDs, Code 128 and EAN-13 barcodes, sample data, and calendar files |
 | Local AI | 7 | Summaries, grammar, tone, sentiment, keywords, outlines, and translation |
-| **Total** | **368** | |
+| **Total** | **373** | |
 
 Create up to six compatible steps. In a two-input tool, paste both values with a line containing only `---` between them, or fill the two fields separately. Favorites and recents are stored on the current device when browser storage is available.
 
