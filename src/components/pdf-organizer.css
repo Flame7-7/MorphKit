@@ -1,0 +1,10 @@
+.organizer { display: grid; gap: 12px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.sheet-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.sheet-actions button { min-height: 40px; }
+.sheet-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(120px,1fr)); gap: 10px; grid-auto-rows: max-content; align-content: start; max-height: 48svh; overflow: auto; padding: 4px; }
+.sheet-grid button { border-radius: 10px; padding: 6px; cursor: grab; }
+.sheet-grid [aria-pressed=true],.sheet-grid [data-target] { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
+.sheet-grid button > span:last-child { display: flex; justify-content: space-between; padding: 6px 3px 0; }
+.sheet-preview { position: relative; aspect-ratio: 1; overflow: hidden; display: grid; place-items: center; background: var(--hover); border-radius: 5px; }
+.sheet-preview canvas { position: absolute; inset: 5%; width: 90%; height: 90%; object-fit: contain; pointer-events: none; }
+@media (pointer: coarse) { .sheet-actions button { min-height: 44px; } }

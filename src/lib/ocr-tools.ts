@@ -1,6 +1,6 @@
 import type { Worker as OcrWorker } from "tesseract.js";
 
-async function createOcr() {
+export async function createOcr() {
   const { createWorker, OEM } = await import(/* webpackChunkName: "heavy-ocr" */ "tesseract.js");
   return createWorker("eng", OEM.LSTM_ONLY, {
     workerPath: "/runtime/ocr/worker.min.js",

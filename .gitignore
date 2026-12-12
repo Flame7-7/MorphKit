@@ -8,3 +8,5 @@ playwright-report/
 test-results/
 public/offline-assets.js
 public/runtime/
+
+public/offline-packs.json

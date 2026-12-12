@@ -149,227 +149,232 @@ import { metadata as tool145 } from "./images/imageDevice";
 import { metadata as tool146 } from "./images/imageDominantColor";
 import { metadata as tool147 } from "./images/imageDuotone";
 import { metadata as tool148 } from "./images/imageEdges";
-import { metadata as tool149 } from "./images/imageEmboss";
-import { metadata as tool150 } from "./images/imageExif";
-import { metadata as tool151 } from "./images/imageFaviconPack";
-import { metadata as tool152 } from "./images/imageFlip";
-import { metadata as tool153 } from "./images/imageGif";
-import { metadata as tool154 } from "./images/imageGrain";
-import { metadata as tool155 } from "./images/imageGrayscale";
-import { metadata as tool156 } from "./images/imageGridSplit";
-import { metadata as tool157 } from "./images/imageHue";
-import { metadata as tool158 } from "./images/imageIco";
-import { metadata as tool159 } from "./images/imageInfo";
-import { metadata as tool160 } from "./images/imageInvert";
-import { metadata as tool161 } from "./images/imageJpeg";
-import { metadata as tool162 } from "./images/imageMeme";
-import { metadata as tool163 } from "./images/imageOcr";
-import { metadata as tool164 } from "./images/imagePadding";
-import { metadata as tool165 } from "./images/imagePixelate";
-import { metadata as tool166 } from "./images/imagePosterize";
-import { metadata as tool167 } from "./images/imagePreset";
-import { metadata as tool168 } from "./images/imageQrRead";
-import { metadata as tool169 } from "./images/imageResize";
-import { metadata as tool170 } from "./images/imageRotate";
-import { metadata as tool171 } from "./images/imageRound";
-import { metadata as tool172 } from "./images/imageSaturation";
-import { metadata as tool173 } from "./images/imageScreenshot";
-import { metadata as tool174 } from "./images/imageSepia";
-import { metadata as tool175 } from "./images/imageShadow";
-import { metadata as tool176 } from "./images/imageSharpen";
-import { metadata as tool177 } from "./images/imageSprite";
-import { metadata as tool178 } from "./images/imageStitchHorizontal";
-import { metadata as tool179 } from "./images/imageStitchVertical";
-import { metadata as tool180 } from "./images/imageStripMetadata";
-import { metadata as tool181 } from "./images/imageThreshold";
-import { metadata as tool182 } from "./images/imageThumbnail";
-import { metadata as tool183 } from "./images/imageTrimAlpha";
-import { metadata as tool184 } from "./images/imageUpscale2x";
-import { metadata as tool185 } from "./images/imageVignette";
-import { metadata as tool186 } from "./images/imageWatermark";
-import { metadata as tool187 } from "./images/imageWatermarkImage";
-import { metadata as tool188 } from "./images/imageWebp";
-import { metadata as tool189 } from "./images/wordCloud";
-import { metadata as tool190 } from "./local-ai/aiGrammar";
-import { metadata as tool191 } from "./local-ai/aiKeywords";
-import { metadata as tool192 } from "./local-ai/aiOutline";
-import { metadata as tool193 } from "./local-ai/aiSentiment";
-import { metadata as tool194 } from "./local-ai/aiSummarize";
-import { metadata as tool195 } from "./local-ai/aiTone";
-import { metadata as tool196 } from "./local-ai/aiTranslate";
-import { metadata as tool197 } from "./media/audioConvert";
-import { metadata as tool198 } from "./media/audioFade";
-import { metadata as tool199 } from "./media/audioInfo";
-import { metadata as tool200 } from "./media/audioMerge";
-import { metadata as tool201 } from "./media/audioNormalize";
-import { metadata as tool202 } from "./media/audioReverse";
-import { metadata as tool203 } from "./media/audioSilence";
-import { metadata as tool204 } from "./media/audioSpeed";
-import { metadata as tool205 } from "./media/audioTrim";
-import { metadata as tool206 } from "./media/audioVolume";
-import { metadata as tool207 } from "./media/audioWaveform";
-import { metadata as tool208 } from "./media/gifOptimize";
-import { metadata as tool209 } from "./media/videoAudio";
-import { metadata as tool210 } from "./media/videoCompress";
-import { metadata as tool211 } from "./media/videoConcat";
-import { metadata as tool212 } from "./media/videoConvert";
-import { metadata as tool213 } from "./media/videoCrop";
-import { metadata as tool214 } from "./media/videoFrames";
-import { metadata as tool215 } from "./media/videoInfo";
-import { metadata as tool216 } from "./media/videoLoop";
-import { metadata as tool217 } from "./media/videoMute";
-import { metadata as tool218 } from "./media/videoResize";
-import { metadata as tool219 } from "./media/videoReverse";
-import { metadata as tool220 } from "./media/videoRotate";
-import { metadata as tool221 } from "./media/videoSpeed";
-import { metadata as tool222 } from "./media/videoThumbnail";
-import { metadata as tool223 } from "./media/videoTrim";
-import { metadata as tool224 } from "./numbers-calculators/calcAspect";
-import { metadata as tool225 } from "./numbers-calculators/calcAttendance";
-import { metadata as tool226 } from "./numbers-calculators/calcAttendanceTarget";
-import { metadata as tool227 } from "./numbers-calculators/calcBMI";
-import { metadata as tool228 } from "./numbers-calculators/calcCGPA";
-import { metadata as tool229 } from "./numbers-calculators/calcCelsius";
-import { metadata as tool230 } from "./numbers-calculators/calcCompoundInterest";
-import { metadata as tool231 } from "./numbers-calculators/calcDiscount";
-import { metadata as tool232 } from "./numbers-calculators/calcDistance";
-import { metadata as tool233 } from "./numbers-calculators/calcExpression";
-import { metadata as tool234 } from "./numbers-calculators/calcFactorial";
-import { metadata as tool235 } from "./numbers-calculators/calcFactorization";
-import { metadata as tool236 } from "./numbers-calculators/calcFibonacci";
-import { metadata as tool237 } from "./numbers-calculators/calcFuelEconomy";
-import { metadata as tool238 } from "./numbers-calculators/calcGCD";
-import { metadata as tool239 } from "./numbers-calculators/calcLCM";
-import { metadata as tool240 } from "./numbers-calculators/calcLoan";
-import { metadata as tool241 } from "./numbers-calculators/calcLogarithm";
-import { metadata as tool242 } from "./numbers-calculators/calcMax";
-import { metadata as tool243 } from "./numbers-calculators/calcMean";
-import { metadata as tool244 } from "./numbers-calculators/calcMedian";
-import { metadata as tool245 } from "./numbers-calculators/calcMin";
-import { metadata as tool246 } from "./numbers-calculators/calcMode";
-import { metadata as tool247 } from "./numbers-calculators/calcMultiply";
-import { metadata as tool248 } from "./numbers-calculators/calcPace";
-import { metadata as tool249 } from "./numbers-calculators/calcPercentageChange";
-import { metadata as tool250 } from "./numbers-calculators/calcPercentageOf";
-import { metadata as tool251 } from "./numbers-calculators/calcPercentageToGPA";
-import { metadata as tool252 } from "./numbers-calculators/calcPrime";
-import { metadata as tool253 } from "./numbers-calculators/calcRange";
-import { metadata as tool254 } from "./numbers-calculators/calcRatio";
-import { metadata as tool255 } from "./numbers-calculators/calcSimpleInterest";
-import { metadata as tool256 } from "./numbers-calculators/calcSort";
-import { metadata as tool257 } from "./numbers-calculators/calcSpeed";
-import { metadata as tool258 } from "./numbers-calculators/calcSquareRoot";
-import { metadata as tool259 } from "./numbers-calculators/calcStdDev";
-import { metadata as tool260 } from "./numbers-calculators/calcSum";
-import { metadata as tool261 } from "./numbers-calculators/calcTax";
-import { metadata as tool262 } from "./numbers-calculators/calcTaxExclusive";
-import { metadata as tool263 } from "./numbers-calculators/calcTime";
-import { metadata as tool264 } from "./numbers-calculators/calcTip";
-import { metadata as tool265 } from "./numbers-calculators/calcVariance";
-import { metadata as tool266 } from "./numbers-calculators/calcWeightedGPA";
-import { metadata as tool267 } from "./numbers-calculators/calcWhatPercent";
-import { metadata as tool268 } from "./numbers-calculators/dateAddDays";
-import { metadata as tool269 } from "./numbers-calculators/dateAge";
-import { metadata as tool270 } from "./numbers-calculators/dateBusinessDays";
-import { metadata as tool271 } from "./numbers-calculators/dateDaysUntil";
-import { metadata as tool272 } from "./numbers-calculators/dateDifference";
-import { metadata as tool273 } from "./numbers-calculators/dateTimeZone";
-import { metadata as tool274 } from "./numbers-calculators/dateWeekday";
-import { metadata as tool275 } from "./numbers-calculators/unitAngle";
-import { metadata as tool276 } from "./numbers-calculators/unitArea";
-import { metadata as tool277 } from "./numbers-calculators/unitCooking";
-import { metadata as tool278 } from "./numbers-calculators/unitDataSize";
-import { metadata as tool279 } from "./numbers-calculators/unitEnergy";
-import { metadata as tool280 } from "./numbers-calculators/unitLength";
-import { metadata as tool281 } from "./numbers-calculators/unitMass";
-import { metadata as tool282 } from "./numbers-calculators/unitPower";
-import { metadata as tool283 } from "./numbers-calculators/unitPressure";
-import { metadata as tool284 } from "./numbers-calculators/unitSpeed";
-import { metadata as tool285 } from "./numbers-calculators/unitTime";
-import { metadata as tool286 } from "./numbers-calculators/unitVolume";
-import { metadata as tool287 } from "./pdf/imagesToPdf";
-import { metadata as tool288 } from "./pdf/pdfA4";
-import { metadata as tool289 } from "./pdf/pdfBlank";
-import { metadata as tool290 } from "./pdf/pdfCompress";
-import { metadata as tool291 } from "./pdf/pdfCropMargins";
-import { metadata as tool292 } from "./pdf/pdfDelete";
-import { metadata as tool293 } from "./pdf/pdfDuplicate";
-import { metadata as tool294 } from "./pdf/pdfEmbeddedJpeg";
-import { metadata as tool295 } from "./pdf/pdfExtract";
-import { metadata as tool296 } from "./pdf/pdfFooter";
-import { metadata as tool297 } from "./pdf/pdfGrayscale";
-import { metadata as tool298 } from "./pdf/pdfHeader";
-import { metadata as tool299 } from "./pdf/pdfInfo";
-import { metadata as tool300 } from "./pdf/pdfMerge";
-import { metadata as tool301 } from "./pdf/pdfNup";
-import { metadata as tool302 } from "./pdf/pdfPageCount";
-import { metadata as tool303 } from "./pdf/pdfPageNumbers";
-import { metadata as tool304 } from "./pdf/pdfRedactText";
-import { metadata as tool305 } from "./pdf/pdfReorder";
-import { metadata as tool306 } from "./pdf/pdfReverse";
-import { metadata as tool307 } from "./pdf/pdfRotate";
-import { metadata as tool308 } from "./pdf/pdfSetMetadata";
-import { metadata as tool309 } from "./pdf/pdfSignature";
-import { metadata as tool310 } from "./pdf/pdfSplit";
-import { metadata as tool311 } from "./pdf/pdfStripMetadata";
-import { metadata as tool312 } from "./pdf/pdfText";
-import { metadata as tool313 } from "./pdf/pdfToImages";
-import { metadata as tool314 } from "./pdf/pdfWatermark";
-import { metadata as tool315 } from "./text/textAlternatingCase";
-import { metadata as tool316 } from "./text/textCamelCase";
-import { metadata as tool317 } from "./text/textCollapseSpaces";
-import { metadata as tool318 } from "./text/textConstantCase";
-import { metadata as tool319 } from "./text/textCount";
-import { metadata as tool320 } from "./text/textCountCharacters";
-import { metadata as tool321 } from "./text/textCountLines";
-import { metadata as tool322 } from "./text/textCountSentences";
-import { metadata as tool323 } from "./text/textDiff";
-import { metadata as tool324 } from "./text/textDotCase";
-import { metadata as tool325 } from "./text/textExtract";
-import { metadata as tool326 } from "./text/textHashtags";
-import { metadata as tool327 } from "./text/textJoin";
-import { metadata as tool328 } from "./text/textKebabCase";
-import { metadata as tool329 } from "./text/textLongestLine";
-import { metadata as tool330 } from "./text/textLowercase";
-import { metadata as tool331 } from "./text/textMentions";
-import { metadata as tool332 } from "./text/textNumber";
-import { metadata as tool333 } from "./text/textPad";
-import { metadata as tool334 } from "./text/textPascalCase";
-import { metadata as tool335 } from "./text/textPrefix";
-import { metadata as tool336 } from "./text/textQuote";
-import { metadata as tool337 } from "./text/textReadingTime";
-import { metadata as tool338 } from "./text/textRemoveAccents";
-import { metadata as tool339 } from "./text/textRemoveBreaks";
-import { metadata as tool340 } from "./text/textRemoveDigits";
-import { metadata as tool341 } from "./text/textRemoveEmpty";
-import { metadata as tool342 } from "./text/textRemovePunctuation";
-import { metadata as tool343 } from "./text/textRepeat";
-import { metadata as tool344 } from "./text/textReplace";
-import { metadata as tool345 } from "./text/textReverse";
-import { metadata as tool346 } from "./text/textReverseCharacters";
-import { metadata as tool347 } from "./text/textReverseWords";
-import { metadata as tool348 } from "./text/textSentenceCase";
-import { metadata as tool349 } from "./text/textShortestLine";
-import { metadata as tool350 } from "./text/textShuffle";
-import { metadata as tool351 } from "./text/textSlug";
-import { metadata as tool352 } from "./text/textSnakeCase";
-import { metadata as tool353 } from "./text/textSort";
-import { metadata as tool354 } from "./text/textSortDescending";
-import { metadata as tool355 } from "./text/textSortLength";
-import { metadata as tool356 } from "./text/textSortNumeric";
-import { metadata as tool357 } from "./text/textSplit";
-import { metadata as tool358 } from "./text/textStripHtml";
-import { metadata as tool359 } from "./text/textSuffix";
-import { metadata as tool360 } from "./text/textSwapCase";
-import { metadata as tool361 } from "./text/textTitleCase";
-import { metadata as tool362 } from "./text/textTrim";
-import { metadata as tool363 } from "./text/textTruncate";
-import { metadata as tool364 } from "./text/textUnicodeBold";
-import { metadata as tool365 } from "./text/textUnique";
-import { metadata as tool366 } from "./text/textUppercase";
-import { metadata as tool367 } from "./text/textUpsideDown";
-import { metadata as tool368 } from "./text/textWordFrequency";
-import { metadata as tool369 } from "./text/textWrap";
+import { metadata as tool149 } from "./images/imageEdit";
+import { metadata as tool150 } from "./images/imageEmboss";
+import { metadata as tool151 } from "./images/imageExif";
+import { metadata as tool152 } from "./images/imageFaviconPack";
+import { metadata as tool153 } from "./images/imageFlip";
+import { metadata as tool154 } from "./images/imageGif";
+import { metadata as tool155 } from "./images/imageGrain";
+import { metadata as tool156 } from "./images/imageGrayscale";
+import { metadata as tool157 } from "./images/imageGridSplit";
+import { metadata as tool158 } from "./images/imageHue";
+import { metadata as tool159 } from "./images/imageIco";
+import { metadata as tool160 } from "./images/imageInfo";
+import { metadata as tool161 } from "./images/imageInvert";
+import { metadata as tool162 } from "./images/imageJpeg";
+import { metadata as tool163 } from "./images/imageMeme";
+import { metadata as tool164 } from "./images/imageOcr";
+import { metadata as tool165 } from "./images/imagePadding";
+import { metadata as tool166 } from "./images/imagePixelate";
+import { metadata as tool167 } from "./images/imagePosterize";
+import { metadata as tool168 } from "./images/imagePreset";
+import { metadata as tool169 } from "./images/imageQrRead";
+import { metadata as tool170 } from "./images/imageResize";
+import { metadata as tool171 } from "./images/imageRotate";
+import { metadata as tool172 } from "./images/imageRound";
+import { metadata as tool173 } from "./images/imageSaturation";
+import { metadata as tool174 } from "./images/imageScreenshot";
+import { metadata as tool175 } from "./images/imageSepia";
+import { metadata as tool176 } from "./images/imageShadow";
+import { metadata as tool177 } from "./images/imageSharpen";
+import { metadata as tool178 } from "./images/imageSprite";
+import { metadata as tool179 } from "./images/imageStitchHorizontal";
+import { metadata as tool180 } from "./images/imageStitchVertical";
+import { metadata as tool181 } from "./images/imageStripMetadata";
+import { metadata as tool182 } from "./images/imageThreshold";
+import { metadata as tool183 } from "./images/imageThumbnail";
+import { metadata as tool184 } from "./images/imageTrimAlpha";
+import { metadata as tool185 } from "./images/imageUpscale2x";
+import { metadata as tool186 } from "./images/imageVignette";
+import { metadata as tool187 } from "./images/imageWatermark";
+import { metadata as tool188 } from "./images/imageWatermarkImage";
+import { metadata as tool189 } from "./images/imageWebp";
+import { metadata as tool190 } from "./images/socialPack";
+import { metadata as tool191 } from "./images/wordCloud";
+import { metadata as tool192 } from "./local-ai/aiGrammar";
+import { metadata as tool193 } from "./local-ai/aiKeywords";
+import { metadata as tool194 } from "./local-ai/aiOutline";
+import { metadata as tool195 } from "./local-ai/aiSentiment";
+import { metadata as tool196 } from "./local-ai/aiSummarize";
+import { metadata as tool197 } from "./local-ai/aiTone";
+import { metadata as tool198 } from "./local-ai/aiTranslate";
+import { metadata as tool199 } from "./media/audioConvert";
+import { metadata as tool200 } from "./media/audioFade";
+import { metadata as tool201 } from "./media/audioInfo";
+import { metadata as tool202 } from "./media/audioMerge";
+import { metadata as tool203 } from "./media/audioNormalize";
+import { metadata as tool204 } from "./media/audioReverse";
+import { metadata as tool205 } from "./media/audioSilence";
+import { metadata as tool206 } from "./media/audioSpeed";
+import { metadata as tool207 } from "./media/audioTrim";
+import { metadata as tool208 } from "./media/audioVolume";
+import { metadata as tool209 } from "./media/audioWaveform";
+import { metadata as tool210 } from "./media/gifOptimize";
+import { metadata as tool211 } from "./media/videoAudio";
+import { metadata as tool212 } from "./media/videoCompress";
+import { metadata as tool213 } from "./media/videoConcat";
+import { metadata as tool214 } from "./media/videoConvert";
+import { metadata as tool215 } from "./media/videoCrop";
+import { metadata as tool216 } from "./media/videoFrames";
+import { metadata as tool217 } from "./media/videoInfo";
+import { metadata as tool218 } from "./media/videoLoop";
+import { metadata as tool219 } from "./media/videoMute";
+import { metadata as tool220 } from "./media/videoResize";
+import { metadata as tool221 } from "./media/videoReverse";
+import { metadata as tool222 } from "./media/videoRotate";
+import { metadata as tool223 } from "./media/videoSpeed";
+import { metadata as tool224 } from "./media/videoThumbnail";
+import { metadata as tool225 } from "./media/videoTrim";
+import { metadata as tool226 } from "./numbers-calculators/calcAspect";
+import { metadata as tool227 } from "./numbers-calculators/calcAttendance";
+import { metadata as tool228 } from "./numbers-calculators/calcAttendanceTarget";
+import { metadata as tool229 } from "./numbers-calculators/calcBMI";
+import { metadata as tool230 } from "./numbers-calculators/calcCGPA";
+import { metadata as tool231 } from "./numbers-calculators/calcCelsius";
+import { metadata as tool232 } from "./numbers-calculators/calcCompoundInterest";
+import { metadata as tool233 } from "./numbers-calculators/calcDiscount";
+import { metadata as tool234 } from "./numbers-calculators/calcDistance";
+import { metadata as tool235 } from "./numbers-calculators/calcExpression";
+import { metadata as tool236 } from "./numbers-calculators/calcFactorial";
+import { metadata as tool237 } from "./numbers-calculators/calcFactorization";
+import { metadata as tool238 } from "./numbers-calculators/calcFibonacci";
+import { metadata as tool239 } from "./numbers-calculators/calcFuelEconomy";
+import { metadata as tool240 } from "./numbers-calculators/calcGCD";
+import { metadata as tool241 } from "./numbers-calculators/calcLCM";
+import { metadata as tool242 } from "./numbers-calculators/calcLoan";
+import { metadata as tool243 } from "./numbers-calculators/calcLogarithm";
+import { metadata as tool244 } from "./numbers-calculators/calcMax";
+import { metadata as tool245 } from "./numbers-calculators/calcMean";
+import { metadata as tool246 } from "./numbers-calculators/calcMedian";
+import { metadata as tool247 } from "./numbers-calculators/calcMin";
+import { metadata as tool248 } from "./numbers-calculators/calcMode";
+import { metadata as tool249 } from "./numbers-calculators/calcMultiply";
+import { metadata as tool250 } from "./numbers-calculators/calcPace";
+import { metadata as tool251 } from "./numbers-calculators/calcPercentageChange";
+import { metadata as tool252 } from "./numbers-calculators/calcPercentageOf";
+import { metadata as tool253 } from "./numbers-calculators/calcPercentageToGPA";
+import { metadata as tool254 } from "./numbers-calculators/calcPrime";
+import { metadata as tool255 } from "./numbers-calculators/calcRange";
+import { metadata as tool256 } from "./numbers-calculators/calcRatio";
+import { metadata as tool257 } from "./numbers-calculators/calcSimpleInterest";
+import { metadata as tool258 } from "./numbers-calculators/calcSort";
+import { metadata as tool259 } from "./numbers-calculators/calcSpeed";
+import { metadata as tool260 } from "./numbers-calculators/calcSquareRoot";
+import { metadata as tool261 } from "./numbers-calculators/calcStdDev";
+import { metadata as tool262 } from "./numbers-calculators/calcSum";
+import { metadata as tool263 } from "./numbers-calculators/calcTax";
+import { metadata as tool264 } from "./numbers-calculators/calcTaxExclusive";
+import { metadata as tool265 } from "./numbers-calculators/calcTime";
+import { metadata as tool266 } from "./numbers-calculators/calcTip";
+import { metadata as tool267 } from "./numbers-calculators/calcVariance";
+import { metadata as tool268 } from "./numbers-calculators/calcWeightedGPA";
+import { metadata as tool269 } from "./numbers-calculators/calcWhatPercent";
+import { metadata as tool270 } from "./numbers-calculators/dateAddDays";
+import { metadata as tool271 } from "./numbers-calculators/dateAge";
+import { metadata as tool272 } from "./numbers-calculators/dateBusinessDays";
+import { metadata as tool273 } from "./numbers-calculators/dateDaysUntil";
+import { metadata as tool274 } from "./numbers-calculators/dateDifference";
+import { metadata as tool275 } from "./numbers-calculators/dateTimeZone";
+import { metadata as tool276 } from "./numbers-calculators/dateWeekday";
+import { metadata as tool277 } from "./numbers-calculators/unitAngle";
+import { metadata as tool278 } from "./numbers-calculators/unitArea";
+import { metadata as tool279 } from "./numbers-calculators/unitCooking";
+import { metadata as tool280 } from "./numbers-calculators/unitDataSize";
+import { metadata as tool281 } from "./numbers-calculators/unitEnergy";
+import { metadata as tool282 } from "./numbers-calculators/unitLength";
+import { metadata as tool283 } from "./numbers-calculators/unitMass";
+import { metadata as tool284 } from "./numbers-calculators/unitPower";
+import { metadata as tool285 } from "./numbers-calculators/unitPressure";
+import { metadata as tool286 } from "./numbers-calculators/unitSpeed";
+import { metadata as tool287 } from "./numbers-calculators/unitTime";
+import { metadata as tool288 } from "./numbers-calculators/unitVolume";
+import { metadata as tool289 } from "./pdf/imagesToPdf";
+import { metadata as tool290 } from "./pdf/pdfA4";
+import { metadata as tool291 } from "./pdf/pdfBlank";
+import { metadata as tool292 } from "./pdf/pdfCompress";
+import { metadata as tool293 } from "./pdf/pdfCropMargins";
+import { metadata as tool294 } from "./pdf/pdfDelete";
+import { metadata as tool295 } from "./pdf/pdfDuplicate";
+import { metadata as tool296 } from "./pdf/pdfEdit";
+import { metadata as tool297 } from "./pdf/pdfEmbeddedJpeg";
+import { metadata as tool298 } from "./pdf/pdfExtract";
+import { metadata as tool299 } from "./pdf/pdfFooter";
+import { metadata as tool300 } from "./pdf/pdfGrayscale";
+import { metadata as tool301 } from "./pdf/pdfHeader";
+import { metadata as tool302 } from "./pdf/pdfInfo";
+import { metadata as tool303 } from "./pdf/pdfMerge";
+import { metadata as tool304 } from "./pdf/pdfNup";
+import { metadata as tool305 } from "./pdf/pdfOrganize";
+import { metadata as tool306 } from "./pdf/pdfPageCount";
+import { metadata as tool307 } from "./pdf/pdfPageNumbers";
+import { metadata as tool308 } from "./pdf/pdfRedactText";
+import { metadata as tool309 } from "./pdf/pdfReorder";
+import { metadata as tool310 } from "./pdf/pdfReverse";
+import { metadata as tool311 } from "./pdf/pdfRotate";
+import { metadata as tool312 } from "./pdf/pdfSetMetadata";
+import { metadata as tool313 } from "./pdf/pdfSignature";
+import { metadata as tool314 } from "./pdf/pdfSplit";
+import { metadata as tool315 } from "./pdf/pdfStripMetadata";
+import { metadata as tool316 } from "./pdf/pdfText";
+import { metadata as tool317 } from "./pdf/pdfToImages";
+import { metadata as tool318 } from "./pdf/pdfWatermark";
+import { metadata as tool319 } from "./pdf/scanDocument";
+import { metadata as tool320 } from "./text/textAlternatingCase";
+import { metadata as tool321 } from "./text/textCamelCase";
+import { metadata as tool322 } from "./text/textCollapseSpaces";
+import { metadata as tool323 } from "./text/textConstantCase";
+import { metadata as tool324 } from "./text/textCount";
+import { metadata as tool325 } from "./text/textCountCharacters";
+import { metadata as tool326 } from "./text/textCountLines";
+import { metadata as tool327 } from "./text/textCountSentences";
+import { metadata as tool328 } from "./text/textDiff";
+import { metadata as tool329 } from "./text/textDotCase";
+import { metadata as tool330 } from "./text/textExtract";
+import { metadata as tool331 } from "./text/textHashtags";
+import { metadata as tool332 } from "./text/textJoin";
+import { metadata as tool333 } from "./text/textKebabCase";
+import { metadata as tool334 } from "./text/textLongestLine";
+import { metadata as tool335 } from "./text/textLowercase";
+import { metadata as tool336 } from "./text/textMentions";
+import { metadata as tool337 } from "./text/textNumber";
+import { metadata as tool338 } from "./text/textPad";
+import { metadata as tool339 } from "./text/textPascalCase";
+import { metadata as tool340 } from "./text/textPrefix";
+import { metadata as tool341 } from "./text/textQuote";
+import { metadata as tool342 } from "./text/textReadingTime";
+import { metadata as tool343 } from "./text/textRemoveAccents";
+import { metadata as tool344 } from "./text/textRemoveBreaks";
+import { metadata as tool345 } from "./text/textRemoveDigits";
+import { metadata as tool346 } from "./text/textRemoveEmpty";
+import { metadata as tool347 } from "./text/textRemovePunctuation";
+import { metadata as tool348 } from "./text/textRepeat";
+import { metadata as tool349 } from "./text/textReplace";
+import { metadata as tool350 } from "./text/textReverse";
+import { metadata as tool351 } from "./text/textReverseCharacters";
+import { metadata as tool352 } from "./text/textReverseWords";
+import { metadata as tool353 } from "./text/textSentenceCase";
+import { metadata as tool354 } from "./text/textShortestLine";
+import { metadata as tool355 } from "./text/textShuffle";
+import { metadata as tool356 } from "./text/textSlug";
+import { metadata as tool357 } from "./text/textSnakeCase";
+import { metadata as tool358 } from "./text/textSort";
+import { metadata as tool359 } from "./text/textSortDescending";
+import { metadata as tool360 } from "./text/textSortLength";
+import { metadata as tool361 } from "./text/textSortNumeric";
+import { metadata as tool362 } from "./text/textSplit";
+import { metadata as tool363 } from "./text/textStripHtml";
+import { metadata as tool364 } from "./text/textSuffix";
+import { metadata as tool365 } from "./text/textSwapCase";
+import { metadata as tool366 } from "./text/textTitleCase";
+import { metadata as tool367 } from "./text/textTrim";
+import { metadata as tool368 } from "./text/textTruncate";
+import { metadata as tool369 } from "./text/textUnicodeBold";
+import { metadata as tool370 } from "./text/textUnique";
+import { metadata as tool371 } from "./text/textUppercase";
+import { metadata as tool372 } from "./text/textUpsideDown";
+import { metadata as tool373 } from "./text/textWordFrequency";
+import { metadata as tool374 } from "./text/textWrap";
 
 export const registry = {
   asciiDecode: { metadata: tool0, run: () => import("./ciphers-encodings/asciiDecode").then((module) => module.run) },
@@ -521,225 +526,230 @@ export const registry = {
   imageDominantColor: { metadata: tool146, run: () => import("./images/imageDominantColor").then((module) => module.run) },
   imageDuotone: { metadata: tool147, run: () => import("./images/imageDuotone").then((module) => module.run) },
   imageEdges: { metadata: tool148, run: () => import("./images/imageEdges").then((module) => module.run) },
-  imageEmboss: { metadata: tool149, run: () => import("./images/imageEmboss").then((module) => module.run) },
-  imageExif: { metadata: tool150, run: () => import("./images/imageExif").then((module) => module.run) },
-  imageFaviconPack: { metadata: tool151, run: () => import("./images/imageFaviconPack").then((module) => module.run) },
-  imageFlip: { metadata: tool152, run: () => import("./images/imageFlip").then((module) => module.run) },
-  imageGif: { metadata: tool153, run: () => import("./images/imageGif").then((module) => module.run) },
-  imageGrain: { metadata: tool154, run: () => import("./images/imageGrain").then((module) => module.run) },
-  imageGrayscale: { metadata: tool155, run: () => import("./images/imageGrayscale").then((module) => module.run) },
-  imageGridSplit: { metadata: tool156, run: () => import("./images/imageGridSplit").then((module) => module.run) },
-  imageHue: { metadata: tool157, run: () => import("./images/imageHue").then((module) => module.run) },
-  imageIco: { metadata: tool158, run: () => import("./images/imageIco").then((module) => module.run) },
-  imageInfo: { metadata: tool159, run: () => import("./images/imageInfo").then((module) => module.run) },
-  imageInvert: { metadata: tool160, run: () => import("./images/imageInvert").then((module) => module.run) },
-  imageJpeg: { metadata: tool161, run: () => import("./images/imageJpeg").then((module) => module.run) },
-  imageMeme: { metadata: tool162, run: () => import("./images/imageMeme").then((module) => module.run) },
-  imageOcr: { metadata: tool163, run: () => import("./images/imageOcr").then((module) => module.run) },
-  imagePadding: { metadata: tool164, run: () => import("./images/imagePadding").then((module) => module.run) },
-  imagePixelate: { metadata: tool165, run: () => import("./images/imagePixelate").then((module) => module.run) },
-  imagePosterize: { metadata: tool166, run: () => import("./images/imagePosterize").then((module) => module.run) },
-  imagePreset: { metadata: tool167, run: () => import("./images/imagePreset").then((module) => module.run) },
-  imageQrRead: { metadata: tool168, run: () => import("./images/imageQrRead").then((module) => module.run) },
-  imageResize: { metadata: tool169, run: () => import("./images/imageResize").then((module) => module.run) },
-  imageRotate: { metadata: tool170, run: () => import("./images/imageRotate").then((module) => module.run) },
-  imageRound: { metadata: tool171, run: () => import("./images/imageRound").then((module) => module.run) },
-  imageSaturation: { metadata: tool172, run: () => import("./images/imageSaturation").then((module) => module.run) },
-  imageScreenshot: { metadata: tool173, run: () => import("./images/imageScreenshot").then((module) => module.run) },
-  imageSepia: { metadata: tool174, run: () => import("./images/imageSepia").then((module) => module.run) },
-  imageShadow: { metadata: tool175, run: () => import("./images/imageShadow").then((module) => module.run) },
-  imageSharpen: { metadata: tool176, run: () => import("./images/imageSharpen").then((module) => module.run) },
-  imageSprite: { metadata: tool177, run: () => import("./images/imageSprite").then((module) => module.run) },
-  imageStitchHorizontal: { metadata: tool178, run: () => import("./images/imageStitchHorizontal").then((module) => module.run) },
-  imageStitchVertical: { metadata: tool179, run: () => import("./images/imageStitchVertical").then((module) => module.run) },
-  imageStripMetadata: { metadata: tool180, run: () => import("./images/imageStripMetadata").then((module) => module.run) },
-  imageThreshold: { metadata: tool181, run: () => import("./images/imageThreshold").then((module) => module.run) },
-  imageThumbnail: { metadata: tool182, run: () => import("./images/imageThumbnail").then((module) => module.run) },
-  imageTrimAlpha: { metadata: tool183, run: () => import("./images/imageTrimAlpha").then((module) => module.run) },
-  imageUpscale2x: { metadata: tool184, run: () => import("./images/imageUpscale2x").then((module) => module.run) },
-  imageVignette: { metadata: tool185, run: () => import("./images/imageVignette").then((module) => module.run) },
-  imageWatermark: { metadata: tool186, run: () => import("./images/imageWatermark").then((module) => module.run) },
-  imageWatermarkImage: { metadata: tool187, run: () => import("./images/imageWatermarkImage").then((module) => module.run) },
-  imageWebp: { metadata: tool188, run: () => import("./images/imageWebp").then((module) => module.run) },
-  wordCloud: { metadata: tool189, run: () => import("./images/wordCloud").then((module) => module.run) },
-  aiGrammar: { metadata: tool190, run: () => import("./local-ai/aiGrammar").then((module) => module.run) },
-  aiKeywords: { metadata: tool191, run: () => import("./local-ai/aiKeywords").then((module) => module.run) },
-  aiOutline: { metadata: tool192, run: () => import("./local-ai/aiOutline").then((module) => module.run) },
-  aiSentiment: { metadata: tool193, run: () => import("./local-ai/aiSentiment").then((module) => module.run) },
-  aiSummarize: { metadata: tool194, run: () => import("./local-ai/aiSummarize").then((module) => module.run) },
-  aiTone: { metadata: tool195, run: () => import("./local-ai/aiTone").then((module) => module.run) },
-  aiTranslate: { metadata: tool196, run: () => import("./local-ai/aiTranslate").then((module) => module.run) },
-  audioConvert: { metadata: tool197, run: () => import("./media/audioConvert").then((module) => module.run) },
-  audioFade: { metadata: tool198, run: () => import("./media/audioFade").then((module) => module.run) },
-  audioInfo: { metadata: tool199, run: () => import("./media/audioInfo").then((module) => module.run) },
-  audioMerge: { metadata: tool200, run: () => import("./media/audioMerge").then((module) => module.run) },
-  audioNormalize: { metadata: tool201, run: () => import("./media/audioNormalize").then((module) => module.run) },
-  audioReverse: { metadata: tool202, run: () => import("./media/audioReverse").then((module) => module.run) },
-  audioSilence: { metadata: tool203, run: () => import("./media/audioSilence").then((module) => module.run) },
-  audioSpeed: { metadata: tool204, run: () => import("./media/audioSpeed").then((module) => module.run) },
-  audioTrim: { metadata: tool205, run: () => import("./media/audioTrim").then((module) => module.run) },
-  audioVolume: { metadata: tool206, run: () => import("./media/audioVolume").then((module) => module.run) },
-  audioWaveform: { metadata: tool207, run: () => import("./media/audioWaveform").then((module) => module.run) },
-  gifOptimize: { metadata: tool208, run: () => import("./media/gifOptimize").then((module) => module.run) },
-  videoAudio: { metadata: tool209, run: () => import("./media/videoAudio").then((module) => module.run) },
-  videoCompress: { metadata: tool210, run: () => import("./media/videoCompress").then((module) => module.run) },
-  videoConcat: { metadata: tool211, run: () => import("./media/videoConcat").then((module) => module.run) },
-  videoConvert: { metadata: tool212, run: () => import("./media/videoConvert").then((module) => module.run) },
-  videoCrop: { metadata: tool213, run: () => import("./media/videoCrop").then((module) => module.run) },
-  videoFrames: { metadata: tool214, run: () => import("./media/videoFrames").then((module) => module.run) },
-  videoInfo: { metadata: tool215, run: () => import("./media/videoInfo").then((module) => module.run) },
-  videoLoop: { metadata: tool216, run: () => import("./media/videoLoop").then((module) => module.run) },
-  videoMute: { metadata: tool217, run: () => import("./media/videoMute").then((module) => module.run) },
-  videoResize: { metadata: tool218, run: () => import("./media/videoResize").then((module) => module.run) },
-  videoReverse: { metadata: tool219, run: () => import("./media/videoReverse").then((module) => module.run) },
-  videoRotate: { metadata: tool220, run: () => import("./media/videoRotate").then((module) => module.run) },
-  videoSpeed: { metadata: tool221, run: () => import("./media/videoSpeed").then((module) => module.run) },
-  videoThumbnail: { metadata: tool222, run: () => import("./media/videoThumbnail").then((module) => module.run) },
-  videoTrim: { metadata: tool223, run: () => import("./media/videoTrim").then((module) => module.run) },
-  calcAspect: { metadata: tool224, run: () => import("./numbers-calculators/calcAspect").then((module) => module.run) },
-  calcAttendance: { metadata: tool225, run: () => import("./numbers-calculators/calcAttendance").then((module) => module.run) },
-  calcAttendanceTarget: { metadata: tool226, run: () => import("./numbers-calculators/calcAttendanceTarget").then((module) => module.run) },
-  calcBMI: { metadata: tool227, run: () => import("./numbers-calculators/calcBMI").then((module) => module.run) },
-  calcCGPA: { metadata: tool228, run: () => import("./numbers-calculators/calcCGPA").then((module) => module.run) },
-  calcCelsius: { metadata: tool229, run: () => import("./numbers-calculators/calcCelsius").then((module) => module.run) },
-  calcCompoundInterest: { metadata: tool230, run: () => import("./numbers-calculators/calcCompoundInterest").then((module) => module.run) },
-  calcDiscount: { metadata: tool231, run: () => import("./numbers-calculators/calcDiscount").then((module) => module.run) },
-  calcDistance: { metadata: tool232, run: () => import("./numbers-calculators/calcDistance").then((module) => module.run) },
-  calcExpression: { metadata: tool233, run: () => import("./numbers-calculators/calcExpression").then((module) => module.run) },
-  calcFactorial: { metadata: tool234, run: () => import("./numbers-calculators/calcFactorial").then((module) => module.run) },
-  calcFactorization: { metadata: tool235, run: () => import("./numbers-calculators/calcFactorization").then((module) => module.run) },
-  calcFibonacci: { metadata: tool236, run: () => import("./numbers-calculators/calcFibonacci").then((module) => module.run) },
-  calcFuelEconomy: { metadata: tool237, run: () => import("./numbers-calculators/calcFuelEconomy").then((module) => module.run) },
-  calcGCD: { metadata: tool238, run: () => import("./numbers-calculators/calcGCD").then((module) => module.run) },
-  calcLCM: { metadata: tool239, run: () => import("./numbers-calculators/calcLCM").then((module) => module.run) },
-  calcLoan: { metadata: tool240, run: () => import("./numbers-calculators/calcLoan").then((module) => module.run) },
-  calcLogarithm: { metadata: tool241, run: () => import("./numbers-calculators/calcLogarithm").then((module) => module.run) },
-  calcMax: { metadata: tool242, run: () => import("./numbers-calculators/calcMax").then((module) => module.run) },
-  calcMean: { metadata: tool243, run: () => import("./numbers-calculators/calcMean").then((module) => module.run) },
-  calcMedian: { metadata: tool244, run: () => import("./numbers-calculators/calcMedian").then((module) => module.run) },
-  calcMin: { metadata: tool245, run: () => import("./numbers-calculators/calcMin").then((module) => module.run) },
-  calcMode: { metadata: tool246, run: () => import("./numbers-calculators/calcMode").then((module) => module.run) },
-  calcMultiply: { metadata: tool247, run: () => import("./numbers-calculators/calcMultiply").then((module) => module.run) },
-  calcPace: { metadata: tool248, run: () => import("./numbers-calculators/calcPace").then((module) => module.run) },
-  calcPercentageChange: { metadata: tool249, run: () => import("./numbers-calculators/calcPercentageChange").then((module) => module.run) },
-  calcPercentageOf: { metadata: tool250, run: () => import("./numbers-calculators/calcPercentageOf").then((module) => module.run) },
-  calcPercentageToGPA: { metadata: tool251, run: () => import("./numbers-calculators/calcPercentageToGPA").then((module) => module.run) },
-  calcPrime: { metadata: tool252, run: () => import("./numbers-calculators/calcPrime").then((module) => module.run) },
-  calcRange: { metadata: tool253, run: () => import("./numbers-calculators/calcRange").then((module) => module.run) },
-  calcRatio: { metadata: tool254, run: () => import("./numbers-calculators/calcRatio").then((module) => module.run) },
-  calcSimpleInterest: { metadata: tool255, run: () => import("./numbers-calculators/calcSimpleInterest").then((module) => module.run) },
-  calcSort: { metadata: tool256, run: () => import("./numbers-calculators/calcSort").then((module) => module.run) },
-  calcSpeed: { metadata: tool257, run: () => import("./numbers-calculators/calcSpeed").then((module) => module.run) },
-  calcSquareRoot: { metadata: tool258, run: () => import("./numbers-calculators/calcSquareRoot").then((module) => module.run) },
-  calcStdDev: { metadata: tool259, run: () => import("./numbers-calculators/calcStdDev").then((module) => module.run) },
-  calcSum: { metadata: tool260, run: () => import("./numbers-calculators/calcSum").then((module) => module.run) },
-  calcTax: { metadata: tool261, run: () => import("./numbers-calculators/calcTax").then((module) => module.run) },
-  calcTaxExclusive: { metadata: tool262, run: () => import("./numbers-calculators/calcTaxExclusive").then((module) => module.run) },
-  calcTime: { metadata: tool263, run: () => import("./numbers-calculators/calcTime").then((module) => module.run) },
-  calcTip: { metadata: tool264, run: () => import("./numbers-calculators/calcTip").then((module) => module.run) },
-  calcVariance: { metadata: tool265, run: () => import("./numbers-calculators/calcVariance").then((module) => module.run) },
-  calcWeightedGPA: { metadata: tool266, run: () => import("./numbers-calculators/calcWeightedGPA").then((module) => module.run) },
-  calcWhatPercent: { metadata: tool267, run: () => import("./numbers-calculators/calcWhatPercent").then((module) => module.run) },
-  dateAddDays: { metadata: tool268, run: () => import("./numbers-calculators/dateAddDays").then((module) => module.run) },
-  dateAge: { metadata: tool269, run: () => import("./numbers-calculators/dateAge").then((module) => module.run) },
-  dateBusinessDays: { metadata: tool270, run: () => import("./numbers-calculators/dateBusinessDays").then((module) => module.run) },
-  dateDaysUntil: { metadata: tool271, run: () => import("./numbers-calculators/dateDaysUntil").then((module) => module.run) },
-  dateDifference: { metadata: tool272, run: () => import("./numbers-calculators/dateDifference").then((module) => module.run) },
-  dateTimeZone: { metadata: tool273, run: () => import("./numbers-calculators/dateTimeZone").then((module) => module.run) },
-  dateWeekday: { metadata: tool274, run: () => import("./numbers-calculators/dateWeekday").then((module) => module.run) },
-  unitAngle: { metadata: tool275, run: () => import("./numbers-calculators/unitAngle").then((module) => module.run) },
-  unitArea: { metadata: tool276, run: () => import("./numbers-calculators/unitArea").then((module) => module.run) },
-  unitCooking: { metadata: tool277, run: () => import("./numbers-calculators/unitCooking").then((module) => module.run) },
-  unitDataSize: { metadata: tool278, run: () => import("./numbers-calculators/unitDataSize").then((module) => module.run) },
-  unitEnergy: { metadata: tool279, run: () => import("./numbers-calculators/unitEnergy").then((module) => module.run) },
-  unitLength: { metadata: tool280, run: () => import("./numbers-calculators/unitLength").then((module) => module.run) },
-  unitMass: { metadata: tool281, run: () => import("./numbers-calculators/unitMass").then((module) => module.run) },
-  unitPower: { metadata: tool282, run: () => import("./numbers-calculators/unitPower").then((module) => module.run) },
-  unitPressure: { metadata: tool283, run: () => import("./numbers-calculators/unitPressure").then((module) => module.run) },
-  unitSpeed: { metadata: tool284, run: () => import("./numbers-calculators/unitSpeed").then((module) => module.run) },
-  unitTime: { metadata: tool285, run: () => import("./numbers-calculators/unitTime").then((module) => module.run) },
-  unitVolume: { metadata: tool286, run: () => import("./numbers-calculators/unitVolume").then((module) => module.run) },
-  imagesToPdf: { metadata: tool287, run: () => import("./pdf/imagesToPdf").then((module) => module.run) },
-  pdfA4: { metadata: tool288, run: () => import("./pdf/pdfA4").then((module) => module.run) },
-  pdfBlank: { metadata: tool289, run: () => import("./pdf/pdfBlank").then((module) => module.run) },
-  pdfCompress: { metadata: tool290, run: () => import("./pdf/pdfCompress").then((module) => module.run) },
-  pdfCropMargins: { metadata: tool291, run: () => import("./pdf/pdfCropMargins").then((module) => module.run) },
-  pdfDelete: { metadata: tool292, run: () => import("./pdf/pdfDelete").then((module) => module.run) },
-  pdfDuplicate: { metadata: tool293, run: () => import("./pdf/pdfDuplicate").then((module) => module.run) },
-  pdfEmbeddedJpeg: { metadata: tool294, run: () => import("./pdf/pdfEmbeddedJpeg").then((module) => module.run) },
-  pdfExtract: { metadata: tool295, run: () => import("./pdf/pdfExtract").then((module) => module.run) },
-  pdfFooter: { metadata: tool296, run: () => import("./pdf/pdfFooter").then((module) => module.run) },
-  pdfGrayscale: { metadata: tool297, run: () => import("./pdf/pdfGrayscale").then((module) => module.run) },
-  pdfHeader: { metadata: tool298, run: () => import("./pdf/pdfHeader").then((module) => module.run) },
-  pdfInfo: { metadata: tool299, run: () => import("./pdf/pdfInfo").then((module) => module.run) },
-  pdfMerge: { metadata: tool300, run: () => import("./pdf/pdfMerge").then((module) => module.run) },
-  pdfNup: { metadata: tool301, run: () => import("./pdf/pdfNup").then((module) => module.run) },
-  pdfPageCount: { metadata: tool302, run: () => import("./pdf/pdfPageCount").then((module) => module.run) },
-  pdfPageNumbers: { metadata: tool303, run: () => import("./pdf/pdfPageNumbers").then((module) => module.run) },
-  pdfRedactText: { metadata: tool304, run: () => import("./pdf/pdfRedactText").then((module) => module.run) },
-  pdfReorder: { metadata: tool305, run: () => import("./pdf/pdfReorder").then((module) => module.run) },
-  pdfReverse: { metadata: tool306, run: () => import("./pdf/pdfReverse").then((module) => module.run) },
-  pdfRotate: { metadata: tool307, run: () => import("./pdf/pdfRotate").then((module) => module.run) },
-  pdfSetMetadata: { metadata: tool308, run: () => import("./pdf/pdfSetMetadata").then((module) => module.run) },
-  pdfSignature: { metadata: tool309, run: () => import("./pdf/pdfSignature").then((module) => module.run) },
-  pdfSplit: { metadata: tool310, run: () => import("./pdf/pdfSplit").then((module) => module.run) },
-  pdfStripMetadata: { metadata: tool311, run: () => import("./pdf/pdfStripMetadata").then((module) => module.run) },
-  pdfText: { metadata: tool312, run: () => import("./pdf/pdfText").then((module) => module.run) },
-  pdfToImages: { metadata: tool313, run: () => import("./pdf/pdfToImages").then((module) => module.run) },
-  pdfWatermark: { metadata: tool314, run: () => import("./pdf/pdfWatermark").then((module) => module.run) },
-  textAlternatingCase: { metadata: tool315, run: () => import("./text/textAlternatingCase").then((module) => module.run) },
-  textCamelCase: { metadata: tool316, run: () => import("./text/textCamelCase").then((module) => module.run) },
-  textCollapseSpaces: { metadata: tool317, run: () => import("./text/textCollapseSpaces").then((module) => module.run) },
-  textConstantCase: { metadata: tool318, run: () => import("./text/textConstantCase").then((module) => module.run) },
-  textCount: { metadata: tool319, run: () => import("./text/textCount").then((module) => module.run) },
-  textCountCharacters: { metadata: tool320, run: () => import("./text/textCountCharacters").then((module) => module.run) },
-  textCountLines: { metadata: tool321, run: () => import("./text/textCountLines").then((module) => module.run) },
-  textCountSentences: { metadata: tool322, run: () => import("./text/textCountSentences").then((module) => module.run) },
-  textDiff: { metadata: tool323, run: () => import("./text/textDiff").then((module) => module.run) },
-  textDotCase: { metadata: tool324, run: () => import("./text/textDotCase").then((module) => module.run) },
-  textExtract: { metadata: tool325, run: () => import("./text/textExtract").then((module) => module.run) },
-  textHashtags: { metadata: tool326, run: () => import("./text/textHashtags").then((module) => module.run) },
-  textJoin: { metadata: tool327, run: () => import("./text/textJoin").then((module) => module.run) },
-  textKebabCase: { metadata: tool328, run: () => import("./text/textKebabCase").then((module) => module.run) },
-  textLongestLine: { metadata: tool329, run: () => import("./text/textLongestLine").then((module) => module.run) },
-  textLowercase: { metadata: tool330, run: () => import("./text/textLowercase").then((module) => module.run) },
-  textMentions: { metadata: tool331, run: () => import("./text/textMentions").then((module) => module.run) },
-  textNumber: { metadata: tool332, run: () => import("./text/textNumber").then((module) => module.run) },
-  textPad: { metadata: tool333, run: () => import("./text/textPad").then((module) => module.run) },
-  textPascalCase: { metadata: tool334, run: () => import("./text/textPascalCase").then((module) => module.run) },
-  textPrefix: { metadata: tool335, run: () => import("./text/textPrefix").then((module) => module.run) },
-  textQuote: { metadata: tool336, run: () => import("./text/textQuote").then((module) => module.run) },
-  textReadingTime: { metadata: tool337, run: () => import("./text/textReadingTime").then((module) => module.run) },
-  textRemoveAccents: { metadata: tool338, run: () => import("./text/textRemoveAccents").then((module) => module.run) },
-  textRemoveBreaks: { metadata: tool339, run: () => import("./text/textRemoveBreaks").then((module) => module.run) },
-  textRemoveDigits: { metadata: tool340, run: () => import("./text/textRemoveDigits").then((module) => module.run) },
-  textRemoveEmpty: { metadata: tool341, run: () => import("./text/textRemoveEmpty").then((module) => module.run) },
-  textRemovePunctuation: { metadata: tool342, run: () => import("./text/textRemovePunctuation").then((module) => module.run) },
-  textRepeat: { metadata: tool343, run: () => import("./text/textRepeat").then((module) => module.run) },
-  textReplace: { metadata: tool344, run: () => import("./text/textReplace").then((module) => module.run) },
-  textReverse: { metadata: tool345, run: () => import("./text/textReverse").then((module) => module.run) },
-  textReverseCharacters: { metadata: tool346, run: () => import("./text/textReverseCharacters").then((module) => module.run) },
-  textReverseWords: { metadata: tool347, run: () => import("./text/textReverseWords").then((module) => module.run) },
-  textSentenceCase: { metadata: tool348, run: () => import("./text/textSentenceCase").then((module) => module.run) },
-  textShortestLine: { metadata: tool349, run: () => import("./text/textShortestLine").then((module) => module.run) },
-  textShuffle: { metadata: tool350, run: () => import("./text/textShuffle").then((module) => module.run) },
-  textSlug: { metadata: tool351, run: () => import("./text/textSlug").then((module) => module.run) },
-  textSnakeCase: { metadata: tool352, run: () => import("./text/textSnakeCase").then((module) => module.run) },
-  textSort: { metadata: tool353, run: () => import("./text/textSort").then((module) => module.run) },
-  textSortDescending: { metadata: tool354, run: () => import("./text/textSortDescending").then((module) => module.run) },
-  textSortLength: { metadata: tool355, run: () => import("./text/textSortLength").then((module) => module.run) },
-  textSortNumeric: { metadata: tool356, run: () => import("./text/textSortNumeric").then((module) => module.run) },
-  textSplit: { metadata: tool357, run: () => import("./text/textSplit").then((module) => module.run) },
-  textStripHtml: { metadata: tool358, run: () => import("./text/textStripHtml").then((module) => module.run) },
-  textSuffix: { metadata: tool359, run: () => import("./text/textSuffix").then((module) => module.run) },
-  textSwapCase: { metadata: tool360, run: () => import("./text/textSwapCase").then((module) => module.run) },
-  textTitleCase: { metadata: tool361, run: () => import("./text/textTitleCase").then((module) => module.run) },
-  textTrim: { metadata: tool362, run: () => import("./text/textTrim").then((module) => module.run) },
-  textTruncate: { metadata: tool363, run: () => import("./text/textTruncate").then((module) => module.run) },
-  textUnicodeBold: { metadata: tool364, run: () => import("./text/textUnicodeBold").then((module) => module.run) },
-  textUnique: { metadata: tool365, run: () => import("./text/textUnique").then((module) => module.run) },
-  textUppercase: { metadata: tool366, run: () => import("./text/textUppercase").then((module) => module.run) },
-  textUpsideDown: { metadata: tool367, run: () => import("./text/textUpsideDown").then((module) => module.run) },
-  textWordFrequency: { metadata: tool368, run: () => import("./text/textWordFrequency").then((module) => module.run) },
-  textWrap: { metadata: tool369, run: () => import("./text/textWrap").then((module) => module.run) },
+  imageEdit: { metadata: tool149, run: () => import("./images/imageEdit").then((module) => module.run) },
+  imageEmboss: { metadata: tool150, run: () => import("./images/imageEmboss").then((module) => module.run) },
+  imageExif: { metadata: tool151, run: () => import("./images/imageExif").then((module) => module.run) },
+  imageFaviconPack: { metadata: tool152, run: () => import("./images/imageFaviconPack").then((module) => module.run) },
+  imageFlip: { metadata: tool153, run: () => import("./images/imageFlip").then((module) => module.run) },
+  imageGif: { metadata: tool154, run: () => import("./images/imageGif").then((module) => module.run) },
+  imageGrain: { metadata: tool155, run: () => import("./images/imageGrain").then((module) => module.run) },
+  imageGrayscale: { metadata: tool156, run: () => import("./images/imageGrayscale").then((module) => module.run) },
+  imageGridSplit: { metadata: tool157, run: () => import("./images/imageGridSplit").then((module) => module.run) },
+  imageHue: { metadata: tool158, run: () => import("./images/imageHue").then((module) => module.run) },
+  imageIco: { metadata: tool159, run: () => import("./images/imageIco").then((module) => module.run) },
+  imageInfo: { metadata: tool160, run: () => import("./images/imageInfo").then((module) => module.run) },
+  imageInvert: { metadata: tool161, run: () => import("./images/imageInvert").then((module) => module.run) },
+  imageJpeg: { metadata: tool162, run: () => import("./images/imageJpeg").then((module) => module.run) },
+  imageMeme: { metadata: tool163, run: () => import("./images/imageMeme").then((module) => module.run) },
+  imageOcr: { metadata: tool164, run: () => import("./images/imageOcr").then((module) => module.run) },
+  imagePadding: { metadata: tool165, run: () => import("./images/imagePadding").then((module) => module.run) },
+  imagePixelate: { metadata: tool166, run: () => import("./images/imagePixelate").then((module) => module.run) },
+  imagePosterize: { metadata: tool167, run: () => import("./images/imagePosterize").then((module) => module.run) },
+  imagePreset: { metadata: tool168, run: () => import("./images/imagePreset").then((module) => module.run) },
+  imageQrRead: { metadata: tool169, run: () => import("./images/imageQrRead").then((module) => module.run) },
+  imageResize: { metadata: tool170, run: () => import("./images/imageResize").then((module) => module.run) },
+  imageRotate: { metadata: tool171, run: () => import("./images/imageRotate").then((module) => module.run) },
+  imageRound: { metadata: tool172, run: () => import("./images/imageRound").then((module) => module.run) },
+  imageSaturation: { metadata: tool173, run: () => import("./images/imageSaturation").then((module) => module.run) },
+  imageScreenshot: { metadata: tool174, run: () => import("./images/imageScreenshot").then((module) => module.run) },
+  imageSepia: { metadata: tool175, run: () => import("./images/imageSepia").then((module) => module.run) },
+  imageShadow: { metadata: tool176, run: () => import("./images/imageShadow").then((module) => module.run) },
+  imageSharpen: { metadata: tool177, run: () => import("./images/imageSharpen").then((module) => module.run) },
+  imageSprite: { metadata: tool178, run: () => import("./images/imageSprite").then((module) => module.run) },
+  imageStitchHorizontal: { metadata: tool179, run: () => import("./images/imageStitchHorizontal").then((module) => module.run) },
+  imageStitchVertical: { metadata: tool180, run: () => import("./images/imageStitchVertical").then((module) => module.run) },
+  imageStripMetadata: { metadata: tool181, run: () => import("./images/imageStripMetadata").then((module) => module.run) },
+  imageThreshold: { metadata: tool182, run: () => import("./images/imageThreshold").then((module) => module.run) },
+  imageThumbnail: { metadata: tool183, run: () => import("./images/imageThumbnail").then((module) => module.run) },
+  imageTrimAlpha: { metadata: tool184, run: () => import("./images/imageTrimAlpha").then((module) => module.run) },
+  imageUpscale2x: { metadata: tool185, run: () => import("./images/imageUpscale2x").then((module) => module.run) },
+  imageVignette: { metadata: tool186, run: () => import("./images/imageVignette").then((module) => module.run) },
+  imageWatermark: { metadata: tool187, run: () => import("./images/imageWatermark").then((module) => module.run) },
+  imageWatermarkImage: { metadata: tool188, run: () => import("./images/imageWatermarkImage").then((module) => module.run) },
+  imageWebp: { metadata: tool189, run: () => import("./images/imageWebp").then((module) => module.run) },
+  socialPack: { metadata: tool190, run: () => import("./images/socialPack").then((module) => module.run) },
+  wordCloud: { metadata: tool191, run: () => import("./images/wordCloud").then((module) => module.run) },
+  aiGrammar: { metadata: tool192, run: () => import("./local-ai/aiGrammar").then((module) => module.run) },
+  aiKeywords: { metadata: tool193, run: () => import("./local-ai/aiKeywords").then((module) => module.run) },
+  aiOutline: { metadata: tool194, run: () => import("./local-ai/aiOutline").then((module) => module.run) },
+  aiSentiment: { metadata: tool195, run: () => import("./local-ai/aiSentiment").then((module) => module.run) },
+  aiSummarize: { metadata: tool196, run: () => import("./local-ai/aiSummarize").then((module) => module.run) },
+  aiTone: { metadata: tool197, run: () => import("./local-ai/aiTone").then((module) => module.run) },
+  aiTranslate: { metadata: tool198, run: () => import("./local-ai/aiTranslate").then((module) => module.run) },
+  audioConvert: { metadata: tool199, run: () => import("./media/audioConvert").then((module) => module.run) },
+  audioFade: { metadata: tool200, run: () => import("./media/audioFade").then((module) => module.run) },
+  audioInfo: { metadata: tool201, run: () => import("./media/audioInfo").then((module) => module.run) },
+  audioMerge: { metadata: tool202, run: () => import("./media/audioMerge").then((module) => module.run) },
+  audioNormalize: { metadata: tool203, run: () => import("./media/audioNormalize").then((module) => module.run) },
+  audioReverse: { metadata: tool204, run: () => import("./media/audioReverse").then((module) => module.run) },
+  audioSilence: { metadata: tool205, run: () => import("./media/audioSilence").then((module) => module.run) },
+  audioSpeed: { metadata: tool206, run: () => import("./media/audioSpeed").then((module) => module.run) },
+  audioTrim: { metadata: tool207, run: () => import("./media/audioTrim").then((module) => module.run) },
+  audioVolume: { metadata: tool208, run: () => import("./media/audioVolume").then((module) => module.run) },
+  audioWaveform: { metadata: tool209, run: () => import("./media/audioWaveform").then((module) => module.run) },
+  gifOptimize: { metadata: tool210, run: () => import("./media/gifOptimize").then((module) => module.run) },
+  videoAudio: { metadata: tool211, run: () => import("./media/videoAudio").then((module) => module.run) },
+  videoCompress: { metadata: tool212, run: () => import("./media/videoCompress").then((module) => module.run) },
+  videoConcat: { metadata: tool213, run: () => import("./media/videoConcat").then((module) => module.run) },
+  videoConvert: { metadata: tool214, run: () => import("./media/videoConvert").then((module) => module.run) },
+  videoCrop: { metadata: tool215, run: () => import("./media/videoCrop").then((module) => module.run) },
+  videoFrames: { metadata: tool216, run: () => import("./media/videoFrames").then((module) => module.run) },
+  videoInfo: { metadata: tool217, run: () => import("./media/videoInfo").then((module) => module.run) },
+  videoLoop: { metadata: tool218, run: () => import("./media/videoLoop").then((module) => module.run) },
+  videoMute: { metadata: tool219, run: () => import("./media/videoMute").then((module) => module.run) },
+  videoResize: { metadata: tool220, run: () => import("./media/videoResize").then((module) => module.run) },
+  videoReverse: { metadata: tool221, run: () => import("./media/videoReverse").then((module) => module.run) },
+  videoRotate: { metadata: tool222, run: () => import("./media/videoRotate").then((module) => module.run) },
+  videoSpeed: { metadata: tool223, run: () => import("./media/videoSpeed").then((module) => module.run) },
+  videoThumbnail: { metadata: tool224, run: () => import("./media/videoThumbnail").then((module) => module.run) },
+  videoTrim: { metadata: tool225, run: () => import("./media/videoTrim").then((module) => module.run) },
+  calcAspect: { metadata: tool226, run: () => import("./numbers-calculators/calcAspect").then((module) => module.run) },
+  calcAttendance: { metadata: tool227, run: () => import("./numbers-calculators/calcAttendance").then((module) => module.run) },
+  calcAttendanceTarget: { metadata: tool228, run: () => import("./numbers-calculators/calcAttendanceTarget").then((module) => module.run) },
+  calcBMI: { metadata: tool229, run: () => import("./numbers-calculators/calcBMI").then((module) => module.run) },
+  calcCGPA: { metadata: tool230, run: () => import("./numbers-calculators/calcCGPA").then((module) => module.run) },
+  calcCelsius: { metadata: tool231, run: () => import("./numbers-calculators/calcCelsius").then((module) => module.run) },
+  calcCompoundInterest: { metadata: tool232, run: () => import("./numbers-calculators/calcCompoundInterest").then((module) => module.run) },
+  calcDiscount: { metadata: tool233, run: () => import("./numbers-calculators/calcDiscount").then((module) => module.run) },
+  calcDistance: { metadata: tool234, run: () => import("./numbers-calculators/calcDistance").then((module) => module.run) },
+  calcExpression: { metadata: tool235, run: () => import("./numbers-calculators/calcExpression").then((module) => module.run) },
+  calcFactorial: { metadata: tool236, run: () => import("./numbers-calculators/calcFactorial").then((module) => module.run) },
+  calcFactorization: { metadata: tool237, run: () => import("./numbers-calculators/calcFactorization").then((module) => module.run) },
+  calcFibonacci: { metadata: tool238, run: () => import("./numbers-calculators/calcFibonacci").then((module) => module.run) },
+  calcFuelEconomy: { metadata: tool239, run: () => import("./numbers-calculators/calcFuelEconomy").then((module) => module.run) },
+  calcGCD: { metadata: tool240, run: () => import("./numbers-calculators/calcGCD").then((module) => module.run) },
+  calcLCM: { metadata: tool241, run: () => import("./numbers-calculators/calcLCM").then((module) => module.run) },
+  calcLoan: { metadata: tool242, run: () => import("./numbers-calculators/calcLoan").then((module) => module.run) },
+  calcLogarithm: { metadata: tool243, run: () => import("./numbers-calculators/calcLogarithm").then((module) => module.run) },
+  calcMax: { metadata: tool244, run: () => import("./numbers-calculators/calcMax").then((module) => module.run) },
+  calcMean: { metadata: tool245, run: () => import("./numbers-calculators/calcMean").then((module) => module.run) },
+  calcMedian: { metadata: tool246, run: () => import("./numbers-calculators/calcMedian").then((module) => module.run) },
+  calcMin: { metadata: tool247, run: () => import("./numbers-calculators/calcMin").then((module) => module.run) },
+  calcMode: { metadata: tool248, run: () => import("./numbers-calculators/calcMode").then((module) => module.run) },
+  calcMultiply: { metadata: tool249, run: () => import("./numbers-calculators/calcMultiply").then((module) => module.run) },
+  calcPace: { metadata: tool250, run: () => import("./numbers-calculators/calcPace").then((module) => module.run) },
+  calcPercentageChange: { metadata: tool251, run: () => import("./numbers-calculators/calcPercentageChange").then((module) => module.run) },
+  calcPercentageOf: { metadata: tool252, run: () => import("./numbers-calculators/calcPercentageOf").then((module) => module.run) },
+  calcPercentageToGPA: { metadata: tool253, run: () => import("./numbers-calculators/calcPercentageToGPA").then((module) => module.run) },
+  calcPrime: { metadata: tool254, run: () => import("./numbers-calculators/calcPrime").then((module) => module.run) },
+  calcRange: { metadata: tool255, run: () => import("./numbers-calculators/calcRange").then((module) => module.run) },
+  calcRatio: { metadata: tool256, run: () => import("./numbers-calculators/calcRatio").then((module) => module.run) },
+  calcSimpleInterest: { metadata: tool257, run: () => import("./numbers-calculators/calcSimpleInterest").then((module) => module.run) },
+  calcSort: { metadata: tool258, run: () => import("./numbers-calculators/calcSort").then((module) => module.run) },
+  calcSpeed: { metadata: tool259, run: () => import("./numbers-calculators/calcSpeed").then((module) => module.run) },
+  calcSquareRoot: { metadata: tool260, run: () => import("./numbers-calculators/calcSquareRoot").then((module) => module.run) },
+  calcStdDev: { metadata: tool261, run: () => import("./numbers-calculators/calcStdDev").then((module) => module.run) },
+  calcSum: { metadata: tool262, run: () => import("./numbers-calculators/calcSum").then((module) => module.run) },
+  calcTax: { metadata: tool263, run: () => import("./numbers-calculators/calcTax").then((module) => module.run) },
+  calcTaxExclusive: { metadata: tool264, run: () => import("./numbers-calculators/calcTaxExclusive").then((module) => module.run) },
+  calcTime: { metadata: tool265, run: () => import("./numbers-calculators/calcTime").then((module) => module.run) },
+  calcTip: { metadata: tool266, run: () => import("./numbers-calculators/calcTip").then((module) => module.run) },
+  calcVariance: { metadata: tool267, run: () => import("./numbers-calculators/calcVariance").then((module) => module.run) },
+  calcWeightedGPA: { metadata: tool268, run: () => import("./numbers-calculators/calcWeightedGPA").then((module) => module.run) },
+  calcWhatPercent: { metadata: tool269, run: () => import("./numbers-calculators/calcWhatPercent").then((module) => module.run) },
+  dateAddDays: { metadata: tool270, run: () => import("./numbers-calculators/dateAddDays").then((module) => module.run) },
+  dateAge: { metadata: tool271, run: () => import("./numbers-calculators/dateAge").then((module) => module.run) },
+  dateBusinessDays: { metadata: tool272, run: () => import("./numbers-calculators/dateBusinessDays").then((module) => module.run) },
+  dateDaysUntil: { metadata: tool273, run: () => import("./numbers-calculators/dateDaysUntil").then((module) => module.run) },
+  dateDifference: { metadata: tool274, run: () => import("./numbers-calculators/dateDifference").then((module) => module.run) },
+  dateTimeZone: { metadata: tool275, run: () => import("./numbers-calculators/dateTimeZone").then((module) => module.run) },
+  dateWeekday: { metadata: tool276, run: () => import("./numbers-calculators/dateWeekday").then((module) => module.run) },
+  unitAngle: { metadata: tool277, run: () => import("./numbers-calculators/unitAngle").then((module) => module.run) },
+  unitArea: { metadata: tool278, run: () => import("./numbers-calculators/unitArea").then((module) => module.run) },
+  unitCooking: { metadata: tool279, run: () => import("./numbers-calculators/unitCooking").then((module) => module.run) },
+  unitDataSize: { metadata: tool280, run: () => import("./numbers-calculators/unitDataSize").then((module) => module.run) },
+  unitEnergy: { metadata: tool281, run: () => import("./numbers-calculators/unitEnergy").then((module) => module.run) },
+  unitLength: { metadata: tool282, run: () => import("./numbers-calculators/unitLength").then((module) => module.run) },
+  unitMass: { metadata: tool283, run: () => import("./numbers-calculators/unitMass").then((module) => module.run) },
+  unitPower: { metadata: tool284, run: () => import("./numbers-calculators/unitPower").then((module) => module.run) },
+  unitPressure: { metadata: tool285, run: () => import("./numbers-calculators/unitPressure").then((module) => module.run) },
+  unitSpeed: { metadata: tool286, run: () => import("./numbers-calculators/unitSpeed").then((module) => module.run) },
+  unitTime: { metadata: tool287, run: () => import("./numbers-calculators/unitTime").then((module) => module.run) },
+  unitVolume: { metadata: tool288, run: () => import("./numbers-calculators/unitVolume").then((module) => module.run) },
+  imagesToPdf: { metadata: tool289, run: () => import("./pdf/imagesToPdf").then((module) => module.run) },
+  pdfA4: { metadata: tool290, run: () => import("./pdf/pdfA4").then((module) => module.run) },
+  pdfBlank: { metadata: tool291, run: () => import("./pdf/pdfBlank").then((module) => module.run) },
+  pdfCompress: { metadata: tool292, run: () => import("./pdf/pdfCompress").then((module) => module.run) },
+  pdfCropMargins: { metadata: tool293, run: () => import("./pdf/pdfCropMargins").then((module) => module.run) },
+  pdfDelete: { metadata: tool294, run: () => import("./pdf/pdfDelete").then((module) => module.run) },
+  pdfDuplicate: { metadata: tool295, run: () => import("./pdf/pdfDuplicate").then((module) => module.run) },
+  pdfEdit: { metadata: tool296, run: () => import("./pdf/pdfEdit").then((module) => module.run) },
+  pdfEmbeddedJpeg: { metadata: tool297, run: () => import("./pdf/pdfEmbeddedJpeg").then((module) => module.run) },
+  pdfExtract: { metadata: tool298, run: () => import("./pdf/pdfExtract").then((module) => module.run) },
+  pdfFooter: { metadata: tool299, run: () => import("./pdf/pdfFooter").then((module) => module.run) },
+  pdfGrayscale: { metadata: tool300, run: () => import("./pdf/pdfGrayscale").then((module) => module.run) },
+  pdfHeader: { metadata: tool301, run: () => import("./pdf/pdfHeader").then((module) => module.run) },
+  pdfInfo: { metadata: tool302, run: () => import("./pdf/pdfInfo").then((module) => module.run) },
+  pdfMerge: { metadata: tool303, run: () => import("./pdf/pdfMerge").then((module) => module.run) },
+  pdfNup: { metadata: tool304, run: () => import("./pdf/pdfNup").then((module) => module.run) },
+  pdfOrganize: { metadata: tool305, run: () => import("./pdf/pdfOrganize").then((module) => module.run) },
+  pdfPageCount: { metadata: tool306, run: () => import("./pdf/pdfPageCount").then((module) => module.run) },
+  pdfPageNumbers: { metadata: tool307, run: () => import("./pdf/pdfPageNumbers").then((module) => module.run) },
+  pdfRedactText: { metadata: tool308, run: () => import("./pdf/pdfRedactText").then((module) => module.run) },
+  pdfReorder: { metadata: tool309, run: () => import("./pdf/pdfReorder").then((module) => module.run) },
+  pdfReverse: { metadata: tool310, run: () => import("./pdf/pdfReverse").then((module) => module.run) },
+  pdfRotate: { metadata: tool311, run: () => import("./pdf/pdfRotate").then((module) => module.run) },
+  pdfSetMetadata: { metadata: tool312, run: () => import("./pdf/pdfSetMetadata").then((module) => module.run) },
+  pdfSignature: { metadata: tool313, run: () => import("./pdf/pdfSignature").then((module) => module.run) },
+  pdfSplit: { metadata: tool314, run: () => import("./pdf/pdfSplit").then((module) => module.run) },
+  pdfStripMetadata: { metadata: tool315, run: () => import("./pdf/pdfStripMetadata").then((module) => module.run) },
+  pdfText: { metadata: tool316, run: () => import("./pdf/pdfText").then((module) => module.run) },
+  pdfToImages: { metadata: tool317, run: () => import("./pdf/pdfToImages").then((module) => module.run) },
+  pdfWatermark: { metadata: tool318, run: () => import("./pdf/pdfWatermark").then((module) => module.run) },
+  scanDocument: { metadata: tool319, run: () => import("./pdf/scanDocument").then((module) => module.run) },
+  textAlternatingCase: { metadata: tool320, run: () => import("./text/textAlternatingCase").then((module) => module.run) },
+  textCamelCase: { metadata: tool321, run: () => import("./text/textCamelCase").then((module) => module.run) },
+  textCollapseSpaces: { metadata: tool322, run: () => import("./text/textCollapseSpaces").then((module) => module.run) },
+  textConstantCase: { metadata: tool323, run: () => import("./text/textConstantCase").then((module) => module.run) },
+  textCount: { metadata: tool324, run: () => import("./text/textCount").then((module) => module.run) },
+  textCountCharacters: { metadata: tool325, run: () => import("./text/textCountCharacters").then((module) => module.run) },
+  textCountLines: { metadata: tool326, run: () => import("./text/textCountLines").then((module) => module.run) },
+  textCountSentences: { metadata: tool327, run: () => import("./text/textCountSentences").then((module) => module.run) },
+  textDiff: { metadata: tool328, run: () => import("./text/textDiff").then((module) => module.run) },
+  textDotCase: { metadata: tool329, run: () => import("./text/textDotCase").then((module) => module.run) },
+  textExtract: { metadata: tool330, run: () => import("./text/textExtract").then((module) => module.run) },
+  textHashtags: { metadata: tool331, run: () => import("./text/textHashtags").then((module) => module.run) },
+  textJoin: { metadata: tool332, run: () => import("./text/textJoin").then((module) => module.run) },
+  textKebabCase: { metadata: tool333, run: () => import("./text/textKebabCase").then((module) => module.run) },
+  textLongestLine: { metadata: tool334, run: () => import("./text/textLongestLine").then((module) => module.run) },
+  textLowercase: { metadata: tool335, run: () => import("./text/textLowercase").then((module) => module.run) },
+  textMentions: { metadata: tool336, run: () => import("./text/textMentions").then((module) => module.run) },
+  textNumber: { metadata: tool337, run: () => import("./text/textNumber").then((module) => module.run) },
+  textPad: { metadata: tool338, run: () => import("./text/textPad").then((module) => module.run) },
+  textPascalCase: { metadata: tool339, run: () => import("./text/textPascalCase").then((module) => module.run) },
+  textPrefix: { metadata: tool340, run: () => import("./text/textPrefix").then((module) => module.run) },
+  textQuote: { metadata: tool341, run: () => import("./text/textQuote").then((module) => module.run) },
+  textReadingTime: { metadata: tool342, run: () => import("./text/textReadingTime").then((module) => module.run) },
+  textRemoveAccents: { metadata: tool343, run: () => import("./text/textRemoveAccents").then((module) => module.run) },
+  textRemoveBreaks: { metadata: tool344, run: () => import("./text/textRemoveBreaks").then((module) => module.run) },
+  textRemoveDigits: { metadata: tool345, run: () => import("./text/textRemoveDigits").then((module) => module.run) },
+  textRemoveEmpty: { metadata: tool346, run: () => import("./text/textRemoveEmpty").then((module) => module.run) },
+  textRemovePunctuation: { metadata: tool347, run: () => import("./text/textRemovePunctuation").then((module) => module.run) },
+  textRepeat: { metadata: tool348, run: () => import("./text/textRepeat").then((module) => module.run) },
+  textReplace: { metadata: tool349, run: () => import("./text/textReplace").then((module) => module.run) },
+  textReverse: { metadata: tool350, run: () => import("./text/textReverse").then((module) => module.run) },
+  textReverseCharacters: { metadata: tool351, run: () => import("./text/textReverseCharacters").then((module) => module.run) },
+  textReverseWords: { metadata: tool352, run: () => import("./text/textReverseWords").then((module) => module.run) },
+  textSentenceCase: { metadata: tool353, run: () => import("./text/textSentenceCase").then((module) => module.run) },
+  textShortestLine: { metadata: tool354, run: () => import("./text/textShortestLine").then((module) => module.run) },
+  textShuffle: { metadata: tool355, run: () => import("./text/textShuffle").then((module) => module.run) },
+  textSlug: { metadata: tool356, run: () => import("./text/textSlug").then((module) => module.run) },
+  textSnakeCase: { metadata: tool357, run: () => import("./text/textSnakeCase").then((module) => module.run) },
+  textSort: { metadata: tool358, run: () => import("./text/textSort").then((module) => module.run) },
+  textSortDescending: { metadata: tool359, run: () => import("./text/textSortDescending").then((module) => module.run) },
+  textSortLength: { metadata: tool360, run: () => import("./text/textSortLength").then((module) => module.run) },
+  textSortNumeric: { metadata: tool361, run: () => import("./text/textSortNumeric").then((module) => module.run) },
+  textSplit: { metadata: tool362, run: () => import("./text/textSplit").then((module) => module.run) },
+  textStripHtml: { metadata: tool363, run: () => import("./text/textStripHtml").then((module) => module.run) },
+  textSuffix: { metadata: tool364, run: () => import("./text/textSuffix").then((module) => module.run) },
+  textSwapCase: { metadata: tool365, run: () => import("./text/textSwapCase").then((module) => module.run) },
+  textTitleCase: { metadata: tool366, run: () => import("./text/textTitleCase").then((module) => module.run) },
+  textTrim: { metadata: tool367, run: () => import("./text/textTrim").then((module) => module.run) },
+  textTruncate: { metadata: tool368, run: () => import("./text/textTruncate").then((module) => module.run) },
+  textUnicodeBold: { metadata: tool369, run: () => import("./text/textUnicodeBold").then((module) => module.run) },
+  textUnique: { metadata: tool370, run: () => import("./text/textUnique").then((module) => module.run) },
+  textUppercase: { metadata: tool371, run: () => import("./text/textUppercase").then((module) => module.run) },
+  textUpsideDown: { metadata: tool372, run: () => import("./text/textUpsideDown").then((module) => module.run) },
+  textWordFrequency: { metadata: tool373, run: () => import("./text/textWordFrequency").then((module) => module.run) },
+  textWrap: { metadata: tool374, run: () => import("./text/textWrap").then((module) => module.run) },
 } as const satisfies Record<string, { metadata: ToolMetadata; run: () => Promise<RunTool> }>;

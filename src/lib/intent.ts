@@ -106,12 +106,47 @@ for (const { names, keywords } of searchIndex) {
   }
 }
 
+const commonActions:Record<string,string>={
+  resize:"resize",compress:"compress",convert:"convert",rotate:"rotate",merge:"merge",extract:"extract",
+  remove:"remove",background:"background",format:"format",generate:"generate",summarize:"summarize",translate:"translate"
+};
+function normalizeRequest(input:string) {
+  return input.toLowerCase()
+    .replace(/\b(?:isko|ise|ye|mera|mere|meri|ka|ki|ko|karo|kar do|kardo|please|zara)\b/g," ")
+    .replace(/\b(?:hata do|hatao|hata|nikal do)\b/g,"remove")
+    .replace(/\b(?:jodo|jod do|milao|mila do)\b/g,"merge")
+    .replace(/\b(?:chh?ota|chh?oti|kam size|size kam)\b/g,"smaller")
+    .replace(/\b(?:banao|bana do)\b/g,"create")
+    .replace(/\b(?:bg|backgrnd)\b/g,"background")
+    .replace(/\b(?:pic|pics|fot[o]|snapshot)\b/g,"photo")
+    .replace(/\b(?:clip|movie|vid)\b/g,"video")
+    .replace(/\b[a-z]{5,12}\b/g,word=>{
+      if(distinctWords.has(word))return word;
+      const near=Object.keys(commonActions).filter(action=>{
+        if(Math.abs(action.length-word.length)>1||action[0]!==word[0])return false;
+        let i=0;
+        while(i<word.length&&word[i]===action[i])i++;
+        return word.slice(i+1)===action.slice(i)||word.slice(i)===action.slice(i+1)||
+          word.slice(i+1)===action.slice(i+1)||word[i]===action[i+1]&&word[i+1]===action[i]&&word.slice(i+2)===action.slice(i+2);
+      });
+      return near.length===1?near[0]:word;
+    }).replace(/\s+/g," ").trim();
+}
+
 export function rankClause(clause: string, context = clause, preferred?: Kind): Candidate[] {
   const literal = clause.replace(quotedText, " ").trim();
-  const terms = tokenize(literal);
+  const normalizedRequest = normalizeRequest(literal);
+  const terms = tokenize(normalizedRequest);
   if (!terms.length || /\b(?:don['’]t|do not|never|instead of)\b/i.test(literal)) return [];
   const conversion = conversionDirection(literal);
-  const cue = conversion ?? intentCues.find(([, pattern]) => pattern.test(literal))?.[0] ??
+  const contextKind=preferred ?? mentionedKind(normalizedRequest);
+  const languageCue: ToolId | undefined =
+    /\bbackground\b/.test(normalizedRequest)&&/\bremove\b/.test(normalizedRequest)?"imageBackground":
+    /\bmerge\b/.test(normalizedRequest)&&contextKind==="pdfs"?"pdfMerge":
+    /\b(?:smaller|compress|shrink)\b/.test(normalizedRequest)&&!/\b(?:resize|scale)\b/.test(normalizedRequest)?
+      contextKind==="pdfs"?"pdfCompress":contextKind==="video"?"videoCompress":contextKind==="images"||/chh?ot[ai]/i.test(literal)?"imageCompress":undefined:
+    undefined;
+  const cue = conversion ?? languageCue ?? intentCues.find(([, pattern]) => pattern.test(literal))?.[0] ??
     (/\b(?:make\b.*\bsmaller|shrink|chhota karo)\b/i.test(literal) ?
       preferred === "pdfs" ? "pdfCompress" : preferred === "video" ? "videoCompress" :
         preferred === "images" || /chhota karo/i.test(literal) ? "imageCompress" : undefined : undefined);
@@ -143,9 +178,13 @@ export function rankClause(clause: string, context = clause, preferred?: Kind): 
     }
     if (!tool.context || tool.context.test(literal) || (!explicit && (compatible || tool.context.test(context)))) {
       for (const pattern of tool.patterns ?? []) {
-        const match = pattern.exec(literal);
+        const match = pattern.exec(literal) ?? pattern.exec(normalizedRequest);
         if (match) best = Math.max(best, 35 + Math.min(tokenize(match[0]).length * 4, 22));
       }
+    }
+    if (!best && terms.length) {
+      const hits=terms.filter(word=>keywords.has(word));
+      if(hits.length)best=Math.min(27,7+hits.length*6+hits.length/terms.length*5);
     }
     if (!best) continue;
     const keywordScore = Math.min(5, terms.filter((word) => keywords.has(word)).length);

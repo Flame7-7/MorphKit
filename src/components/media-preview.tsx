@@ -1,5 +1,6 @@
 "use client";
 
+import { TrimControls, type Controls } from "./studio-controls";
 import { useEffect, useRef, useState } from "react";
 
 export function useFileUrl(file: File) {
@@ -84,7 +85,8 @@ export function Comparison({ before, after }: { before: File; after: File }) {
   </section>;
 }
 
-function AudioPreview({ file, url }: { file: File; url: string }) {
+function AudioPreview({ file, url, trim }: { file: File; url: string; trim?: Controls }) {
+  const [player, setPlayer] = useState<HTMLAudioElement>();
   const [peaks, setPeaks] = useState<number[]>([]);
   useEffect(() => {
     if (typeof AudioContext === "undefined") return;
@@ -108,7 +110,8 @@ function AudioPreview({ file, url }: { file: File; url: string }) {
     {peaks.length > 0 && <div className="audio-wave" role="img" aria-label="Audio waveform">
       {peaks.map((peak, index) => <i key={index} style={{ height: peak + "%" }} />)}
     </div>}
-    <audio src={url} controls aria-label="Audio preview" />
+    <audio src={url} controls aria-label="Audio preview" onLoadedMetadata={e => setPlayer(e.currentTarget)} />
+    {player && trim && <TrimControls {...trim} media={player} />}
   </div>;
 }
 
@@ -121,7 +124,8 @@ function waitForVideo(video: HTMLVideoElement, event: string, signal: AbortSigna
   });
 }
 
-function VideoPreview({ url, label }: { url: string; label: string }) {
+function VideoPreview({ url, label, trim }: { url: string; label: string; trim?: Controls }) {
+  const [player, setPlayer] = useState<HTMLVideoElement>();
   const [frames, setFrames] = useState<string[]>([]);
   useEffect(() => {
     const stop = new AbortController();
@@ -153,17 +157,18 @@ function VideoPreview({ url, label }: { url: string; label: string }) {
     return () => { stop.abort(); video.removeAttribute("src"); video.load(); };
   }, [url]);
   return <div className="video-preview">
-    <video src={url} controls preload="metadata" playsInline aria-label={label} />
+    <video src={url} controls preload="metadata" playsInline aria-label={label} onLoadedMetadata={e => setPlayer(e.currentTarget)} />
     {frames.length > 0 && <div className="video-strip" aria-label="Video thumbnail strip">
       {frames.map((frame, index) => <img src={frame} alt={"Frame " + (index + 1)} key={index} />)}
     </div>}
+    {player && trim && <TrimControls {...trim} media={player} />}
   </div>;
 }
 
-export function MediaPreview({ file, kind }: { file: File; kind: "audio" | "video" }) {
+export function MediaPreview({ file, kind, trim }: { file: File; kind: "audio" | "video"; trim?: Controls }) {
   const url = useFileUrl(file);
   if (!url) return null;
-  if (kind === "audio") return <AudioPreview file={file} url={url} />;
+  if (kind === "audio") return <AudioPreview trim={trim} file={file} url={url} />;
   if (file.type === "image/gif" || /\.gif$/i.test(file.name)) return <img src={url} alt="Animated GIF preview" />;
-  return <VideoPreview url={url} label={file.name} />;
+  return <VideoPreview trim={trim} url={url} label={file.name} />;
 }

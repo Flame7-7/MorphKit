@@ -1,5 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { env, pipeline } from "@huggingface/transformers";
 import { toolIds, toolDetails } from "../src/lib/tools.ts";
 import { paraphraseCorpus } from "./paraphrases.mjs";
@@ -8,6 +9,11 @@ const output = process.argv[2] ?? "public/search";
 const model = process.argv[3] ?? "Xenova/all-MiniLM-L6-v2";
 const pooling = model.includes("bge-") ? "cls" : "mean";
 if (process.env.MORPHKIT_EMBEDDING_CACHE) env.cacheDir = process.env.MORPHKIT_EMBEDDING_CACHE;
+const bundled = resolve("public/search/models");
+if (existsSync(join(bundled, model, "onnx/model_quantized.onnx"))) {
+  env.localModelPath = bundled;
+  env.allowRemoteModels = false;
+}
 const embed = await pipeline("feature-extraction", model, { dtype: "q8" });
 const corpus = toolIds.flatMap((id) => {
   const { title, aliases, description, examples } = toolDetails(id);

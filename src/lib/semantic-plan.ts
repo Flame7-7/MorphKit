@@ -10,6 +10,7 @@ export function fuseRanks(clause: string, semantic: Candidate[], input?: Kind) {
   const scores = new Map<Candidate["id"], number>();
   dense.slice(0, 40).forEach(({ id }, index) => scores.set(id, 1 / (10 + index)));
   for (const { id, score } of rules) {
+    if (score >= 36 && score < 84 && scores.has(id)) scores.set(id,scores.get(id)! + Math.min(.018,score/3400));
     if (score >= 84) scores.set(id, (scores.get(id) ?? 0) + .24);
   }
   return [...scores].map(([id, score]) => ({ id, score, similarity: dense.find((candidate) => candidate.id === id)?.score ?? 0 }))
@@ -29,7 +30,8 @@ export function matchSemantic(prompt: string, candidates: Candidate[][], input?:
     const [rule, runnerUp] = rankClause(clause, prompt, input);
     const fallback = rule && rule.score >= 40 && rule.score - (runnerUp?.score ?? 0) >= 12 &&
       (!input || accepts(toolDetails(rule.id).input, input)) ? rule : undefined;
-    const selected = confident ? first : fallback;
+    const agreement=first && first.id===rule?.id && rule.score>=25 && first.similarity>=.36;
+    const selected = confident || agreement ? first : fallback;
     if (!selected) return { alternatives, unresolvedStep: index };
     const step = stepFromClause(selected.id, clause);
     steps.push({ ...step, options: extractOptions(selected.id, clause, step.options) });

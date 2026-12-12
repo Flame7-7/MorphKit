@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ToolResult } from "@/lib/runner";
 import { parsePlan, type Plan } from "@/lib/workflow";
 import { Comparison, FileThumbnail, MediaPreview, useFileUrl } from "./media-preview";
@@ -30,8 +30,17 @@ export function TextOutput({ value }: { value: string }) {
 }
 
 export function TextCount({ value }: { value: string }) {
-  const lines = value ? value.split(/\r?\n/).length : 0;
-  return <small>{value.length} chars · {lines} {lines === 1 ? "line" : "lines"}</small>;
+  const [lines,words] = useMemo(() => {
+    let count = 0, breaks = 0, space = true;
+    for (const char of value) {
+      if (char === "\n") breaks++;
+      const next = /\s/.test(char);
+      if (!next && space) count++;
+      space = next;
+    }
+    return [value ? breaks + 1 : 0,count];
+  },[value]);
+  return <small>{words} {words === 1 ? "word" : "words"} · {value.length} chars · {lines} {lines === 1 ? "line" : "lines"}</small>;
 }
 
 export function ColorOutput({ value, source }: { value: string; source: string }) {
@@ -162,6 +171,10 @@ export function FileResult({ result, inputs, comparisons, controls, jev, plan }:
       {result.files.length === 1 ? <Download file={result.files[0]} /> : result.files.length > 1 &&
         <button type="button" className="primary" aria-label="Download all (ZIP)" disabled={zipping}
           onClick={() => void zip(result.files)}>{zipping ? "Creating ZIP…" : "Download ZIP"}</button>}</div>}
+    {result && result.files.length > 1 && <details className="batch-output">
+      <summary>Individual downloads · {result.files.length} files</summary>
+      <ul>{result.files.map((file,i) => <li key={i}><span>{file.name}</span><small>{size(file.size)}</small><Download file={file} /></li>)}</ul>
+    </details>}
     {result && <span className="sr-only">{jev ? "Files and results stayed on this device" : "Never left this device"}</span>}
     {error && <p role="alert">{error}</p>}
   </section>;

@@ -4,7 +4,24 @@ Tool-authored examples exercise names, aliases and workflow contracts. Held-out 
 
 Run the semantic evaluator with the bundled index for the table below. An optional reranker flag measures the top-eight cross-encoder. The tuning split is the only split used for confidence and fusion decisions.
 
-## Held-out results
+## Studio release · December 12, 2026
+
+The frozen 613-case fixture was unchanged. The separate 21-command tuning fixture passed all cases. The search index was regenerated with the two new tools. The semantic evaluator used the bundled quantized MiniLM model locally.
+
+| Metric | Before | After |
+|---|---:|---:|
+| Rules top 1 / top 3 | 29.2% / 59.9% | 30.5% / 60.7% |
+| Semantic top 1 / top 3 | 64.3% / 84.8% | 63.9% / 84.7% |
+| Fused top 1 / top 3 | 64.3% / 84.8% | 63.9% / 85.3% |
+| Correct accepted plans | 269 / 613 (43.9%) | 314 / 613 (51.2%) |
+| Precision among accepted plans | 269 / 329 (81.8%) | 314 / 402 (78.1%) |
+| Correct suggestion when offered | 227 / 281 | 158 / 207 |
+| Single-clause fused top 1 / top 3 | 418 / 610 · 548 / 610 | 415 / 610 · 550 / 610 |
+| Segmentation | 94.6% | 94.6% |
+
+The changes improved top-three coverage and accepted more correct plans, but also accepted more incorrect plans. Top-one selection fell slightly. Per-clause rankings use labeled prior output. This does not measure WebLLM. Older results below describe earlier versions.
+
+## Historical held-out results
 
 | Category | Cases | Regex 1 | Regex 3 | Semantic 1 | Semantic 3 | Fusion 1¹ | Fusion 3¹ | Accepted plan | Plan + labeled fields | Segmentation² |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |

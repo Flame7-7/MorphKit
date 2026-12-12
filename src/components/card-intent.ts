@@ -1,3 +1,4 @@
+import { inlineConversion } from "./conversion";
 import { rankClause, splitPrompt } from "@/lib/intent";
 import { accepts, toolDetails, type Kind, type ToolId } from "@/lib/tools";
 import { parsePlan, type Plan } from "@/lib/workflow";
@@ -28,7 +29,7 @@ export function needsRun(plan: Plan) {
   });
 }
 
-export function inlineIntent(command: string) {
+export function inlineIntent(command: string): { plan: Plan; text?: string } | undefined {
   const text = /^(sha-?256|base64 encode|uppercase|lowercase|slugify)(?:\s+(?:of\s+)?|\s*:\s*)(\S[\s\S]*)$/i.exec(command);
   if (text) {
     const tools: Record<string, ToolId> = {
@@ -38,17 +39,8 @@ export function inlineIntent(command: string) {
     const tool = tools[text[1].toLowerCase()];
     return { plan: parsePlan({ steps: [{ tool, options: {} }] }), text: text[2] };
   }
-  const units: Record<string, string> = { mile: "mi", miles: "mi", kilometer: "km", kilometers: "km",
-    meter: "m", meters: "m", inch: "in", inches: "in", feet: "ft", yard: "yd", yards: "yd" };
-  const length = /^(?:convert\s+)?(-?\d+(?:\.\d+)?)\s*(\w+)\s+(?:to|in)\s+(\w+)[?.]?$/i.exec(command);
-  if (length) {
-    const field = toolDetails("unitLength").fields.from;
-    const from = units[length[2].toLowerCase()] ?? length[2].toLowerCase();
-    const to = units[length[3].toLowerCase()] ?? length[3].toLowerCase();
-    if (field.type === "select" && field.values.includes(from) && field.values.includes(to)) {
-      return { plan: parsePlan({ steps: [{ tool: "unitLength", options: { from, to } }] }), text: length[1] };
-    }
-  }
+  const converted = inlineConversion(command);
+  if (converted) return converted;
   const percent = /^(?:(?:what is|calculate)\s+)?(-?\d+(?:\.\d+)?)\s*(?:%|percent)\s+of\s+(-?\d+(?:\.\d+)?)[?.]?$/i.exec(command);
   if (percent) return { plan: parsePlan({ steps: [{ tool: "calcPercentageOf", options: {} }] }), text: percent[1] + " " + percent[2] };
   if (/^uuid$/i.test(command)) return { plan: parsePlan({ steps: [{ tool: "generateUuid", options: {} }] }) };

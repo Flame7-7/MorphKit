@@ -1,5 +1,30 @@
 # MorphKit launch changes
 
+## Studio release · December 12, 2026
+
+The frozen 613-case fixture was unchanged. The separate 21-command tuning fixture passed all cases. The search index was regenerated with the two new tools. The semantic evaluator used the bundled quantized MiniLM model locally.
+
+| Metric | Before | After |
+|---|---:|---:|
+| Rules top 1 / top 3 | 29.2% / 59.9% | 30.5% / 60.7% |
+| Semantic top 1 / top 3 | 64.3% / 84.8% | 63.9% / 84.7% |
+| Fused top 1 / top 3 | 64.3% / 84.8% | 63.9% / 85.3% |
+| Correct accepted plans | 269 / 613 (43.9%) | 314 / 613 (51.2%) |
+| Precision among accepted plans | 269 / 329 (81.8%) | 314 / 402 (78.1%) |
+| Correct suggestion when offered | 227 / 281 | 158 / 207 |
+| Single-clause fused top 1 / top 3 | 418 / 610 · 548 / 610 | 415 / 610 · 550 / 610 |
+| Segmentation | 94.6% | 94.6% |
+
+The changes improved top-three coverage and accepted more correct plans, but also accepted more incorrect plans. Top-one selection fell slightly. Per-clause rankings use labeled prior output. This does not measure WebLLM. Older results below describe earlier versions.
+
+### Implementation and checks
+
+Studio adds workflow and folder processing, photo and PDF editing, media timelines, document, developer, design and data editors, and device preferences. The public catalog now has 373 tools. See the README for supported inputs, editor limits and local data handling.
+
+TypeScript, 528 unit tests, the production build and the JavaScript budget passed. Home grew from 146,300 to 147,294 gzip bytes. The largest route grew from 146,546 to 147,533 bytes against the 150,000-byte ceiling. Chrome passed 76 tests on the full run and the last test on rerun after updating its original one-button assumption for Open Studio. The 77 checks include real folder input, decoded social ZIP images, searchable OCR output, offline pack management, timeline renders, PDF forms and text exports. Manually reviewed Studio at 360 and 1280 pixels and verified the YouTube recipe on the demo portrait.
+
+OS-level file registration and installation, other browsers, experimental Qwen model removal and fresh Lighthouse scores remain unverified. Autosave covers recipes and opt-in text drafts. Export visual or media edits before switching desks.
+
 ## Matching and confidence re-evaluation
 
 The 613 held-out commands and labels stayed frozen. Rules used registry examples, regression sentences and the tuning fixture. Corpus generation used held-out embeddings only to reject leakage.

@@ -1,0 +1,10 @@
+.pdf-editor { margin: 0; padding: 0; border: none; min-width: 0; display: grid; gap: 10px; grid-template-columns: minmax(0,1fr); }
+.pdf-toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pdf-toolbar input { height: 34px; padding: 4px 8px; flex: 1 1 140px; }
+.pdf-toolbar input[type=color] { flex: 0 0 38px; padding: 2px; }
+.pdf-toolbar small { margin-left: auto; }
+.pdf-scroll { max-height: 60svh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.pdf-scroll > div { position: relative; }
+.pdf-scroll canvas,.pdf-scroll svg { display: block; width: 100%; }
+.pdf-scroll svg { position: absolute; inset: 0; height: 100%; cursor: crosshair; user-select: none; }
+@media (pointer: coarse) { .pdf-toolbar :is(button,select,input) { min-height: 44px; } }

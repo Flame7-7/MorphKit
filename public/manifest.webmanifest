@@ -1,0 +1,79 @@
+{
+  "name": "MorphKit",
+  "short_name": "MorphKit",
+  "description": "A local toolbox for photos, documents, media and data.",
+  "start_url": "/",
+  "scope": "/",
+  "id": "/",
+  "display": "standalone",
+  "background_color": "#202124",
+  "theme_color": "#202124",
+  "icons": [
+    {
+      "src": "/morphkit-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/morphkit-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Workflow builder",
+      "url": "/?studio=workflow"
+    },
+    {
+      "name": "Media timeline",
+      "url": "/?studio=media"
+    },
+    {
+      "name": "PDF studio",
+      "url": "/?studio=pdf"
+    }
+  ],
+  "file_handlers": [
+    {
+      "action": "/?open=files",
+      "accept": {
+        "image/png": [
+          ".png"
+        ],
+        "image/jpeg": [
+          ".jpg",
+          ".jpeg"
+        ],
+        "image/webp": [
+          ".webp"
+        ],
+        "application/pdf": [
+          ".pdf"
+        ],
+        "audio/mpeg": [
+          ".mp3"
+        ],
+        "audio/wav": [
+          ".wav"
+        ],
+        "video/mp4": [
+          ".mp4"
+        ],
+        "video/webm": [
+          ".webm"
+        ],
+        "text/plain": [
+          ".txt",
+          ".md"
+        ],
+        "text/csv": [
+          ".csv"
+        ],
+        "application/json": [
+          ".json"
+        ]
+      }
+    }
+  ]
+}

@@ -169,13 +169,6 @@ export function filesKind(files: File[]): FileKind {
   return kinds.every((kind) => kind === kinds[0]) ? kinds[0] ?? "files" : "files";
 }
 
-export const fileStart: Record<FileKind, { tool: ToolId; prompt: string }> = {
-  images: { tool: "imageConvert", prompt: "Convert photos to WebP" },
-  pdfs: { tool: "pdfText", prompt: "Extract text from this PDF" },
-  video: { tool: "videoConvert", prompt: "Convert this video to GIF" },
-  audio: { tool: "audioConvert", prompt: "Convert this audio to MP3" },
-  files: { tool: "zipFiles", prompt: "Create a ZIP from these files" },
-};
 
 export function fileLabel(kind: FileKind, files: File[]) {
   if (files.length === 0) return "[drop files]";

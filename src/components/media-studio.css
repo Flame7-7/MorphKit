@@ -1,0 +1,34 @@
+.media-edit { --selected:color-mix(in srgb,var(--focus) 12%,var(--bar)); font-variant-numeric:tabular-nums; min-width:0; }
+.media-edit fieldset { margin:0; border:none; padding:0; display:grid; gap:12px; grid-template-columns:minmax(0,1fr); min-width:0; }
+.media-edit header,.media-edit .cut-buttons { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.media-edit h3,.media-edit output { margin-right:auto; }
+.media-edit ol { display:flex; gap:6px; overflow-x:auto; padding:3px; }
+.media-edit li { flex:1 1 0; min-width:110px; }
+.media-edit li button { display:grid; grid-template-columns:minmax(0,1fr); gap:4px; padding:8px 12px; text-align:left; width:100%; background:var(--hover); cursor:grab; }
+.media-edit li button[aria-pressed=true] { background:var(--selected); border-color:var(--focus); }
+.media-edit li button strong { color:var(--focus); }
+.media-edit li span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.media-edit .timeline-monitor :is(video,audio) { width:100%; display:block; }
+.media-edit .timeline-monitor video { max-height:310px; background:#101012; border-radius:10px; }
+.media-edit .wave-cut { position:relative; overflow:hidden; height:64px; background:var(--hover); border:1px solid var(--line); border-radius:8px; }
+.media-edit .wave-cut :is(svg,input,.track-guide) { position:absolute; width:100%; height:100%; inset:0; margin:0; }
+.media-edit .wave-cut .track-guide { background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 5%) center / 100% 28% no-repeat; }
+.media-edit .wave-cut svg { fill:var(--muted); }
+.media-edit .wave-cut div { position:absolute; inset-block:0; border-inline:2px solid var(--focus); background:color-mix(in srgb,var(--focus) 12%, transparent); }
+.media-edit .wave-cut i { position:absolute; inset-block:0; width:2px; background:var(--ink); }
+.media-edit .wave-cut input { opacity:0; cursor:crosshair; }
+.media-edit .wave-cut:focus-within { outline:2px solid var(--focus); outline-offset:2px; }
+.media-edit .cut-settings { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(104px,100%),1fr)); gap:10px; }
+.media-edit .cut-settings label,.media-edit .cut-subtitle { display:grid; min-width:0; gap:6px; color:var(--muted); }
+.media-edit :is(input:not([type=checkbox],[type=range]),select) { width:100%; padding:6px 8px; color:var(--ink); }
+.media-edit label:has(input[type=checkbox]) { display:flex; min-height:36px; align-items:center; gap:6px; padding-right:8px; }
+.media-edit input[type=checkbox] { width:16px; height:16px; margin:0; accent-color:var(--focus); }
+.media-edit .cut-buttons label:has(select) { display:flex; align-items:center; gap:6px; white-space:nowrap; max-width:100%; }
+.media-edit .cut-buttons:has(.primary) { border-top:1px solid var(--line); padding-top:12px; }
+.media-edit .primary { margin-left:auto; }
+.media-edit > :is(.cut-buttons,p) { margin-top:12px; }
+@media (max-width:600px) {
+  .media-edit :is(button,input:not([type=checkbox]),select,label:has(input[type=checkbox])) { min-height:44px; }
+  .media-edit output { width:100%; }
+  .media-edit .cut-buttons button { flex:auto; }
+}

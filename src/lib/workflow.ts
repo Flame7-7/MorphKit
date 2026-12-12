@@ -31,6 +31,8 @@ export function parsePlan(value: unknown): Plan {
 
   const steps = parsed.data.steps.map((step, index) => {
     const { title, fields, input } = toolDetails(step.tool);
+    if (index && step.tool === "pdfOrganize") throw new Error("Start with Organize PDF pages to choose the layout.");
+    if (index && step.tool === "pdfEdit") throw new Error("Start with Edit PDF so you can mark the original pages.");
     const previous = parsed.data.steps[index - 1];
     if (previous && !accepts(input, toolDetails(previous.tool).output)) {
       throw new Error(title + " needs " + kindLabels[input] + " and cannot follow " +
@@ -57,7 +59,7 @@ export function parsePlan(value: unknown): Plan {
     if (step.tool === "imageCrop" && !/^[1-9]\d{0,2}:[1-9]\d{0,2}$/.test(String(options.data.aspect))) {
       throw new Error("Use an aspect ratio such as 1:1 or 16:9.");
     }
-    if (step.tool === "videoTrim" && Number(options.data.end) <= Number(options.data.start)) {
+    if ((step.tool === "videoTrim" || step.tool === "audioTrim") && Number(options.data.end) <= Number(options.data.start)) {
       throw new Error("The end of the clip must be after its start.");
     }
     const defined: Step["options"] = {};

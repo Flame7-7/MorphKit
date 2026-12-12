@@ -9,7 +9,7 @@ type Shortcut = { id: ToolId; title: string; count: number };
 const storageKey = "morphkit-tool-usage";
 const defaults: Shortcut[] = [
   { id: "imageResize", title: "Resize images", count: 0 },
-  { id: "pdfMerge", title: "Merge PDFs", count: 0 },
+  { id: "pdfEdit", title: "Edit PDF", count: 0 },
   { id: "jsonFormat", title: "Format JSON", count: 0 },
   { id: "videoConvert", title: "Convert video", count: 0 },
 ];
@@ -42,12 +42,42 @@ export function useMostUsed() {
 }
 
 export function MostUsed({ shortcuts, onChoose }: { shortcuts: Shortcut[]; onChoose: (id: ToolId) => void }) {
-  return <nav className="most-used" aria-label="Most used tools">
-    <span>Most used</span>
-    {shortcuts.map(({ id, title }) => <button key={id} type="button" onClick={() => onChoose(id)}>
-      {title}<span aria-hidden="true" />
-    </button>)}
-  </nav>;
+  const [section, setSection] = useState("Most used");
+  useEffect(()=>{
+    const update=()=>{try{
+      const saved=localStorage.getItem("morphkit-home-list");
+      if(saved&&["Most used","Recent","Favorites"].includes(saved))setSection(saved);
+    }catch{/* Keep default. */}};
+    update();window.addEventListener("studio-home",update);
+    return ()=>window.removeEventListener("studio-home",update);
+  },[]);
+  const [saved, setSaved] = useState<Pick<Shortcut, "id" | "title">[]>([]);
+  const [message, setMessage] = useState("");
+  useEffect(() => {
+    if (section === "Most used") return;
+    let active = true;
+    void Promise.all([import("./tool-history"), import("@/lib/tools")]).then(([history, tools]) => {
+      if (!active) return;
+      const ids = history.readToolList(section === "Recent" ? "recents" : "favorites");
+      setSaved(ids.map(id => ({ id, title: tools.toolDetails(id).title })));
+      setMessage(ids.length ? "" : section === "Recent" ? "Tools you open will appear here." : "Choose Save beside a tool in All tools to pin it here.");
+    }).catch(() => { if (active) setMessage("Could not open your saved tools."); });
+    return () => { active = false; };
+  }, [section]);
+  return <>
+    <div className="shortcut-switch" role="group" aria-label="Your shortcuts">
+      {["Most used", "Recent", "Favorites"].map(label =>
+        <button type="button" key={label} aria-pressed={section === label} onClick={() => {
+          if (label === section) return;
+          setSection(label); setSaved([]); setMessage("Loading tools…");
+        }}>{label}</button>)}
+    </div>
+    <nav className="most-used" aria-label={section + " tools"}>
+      {(section === "Most used" ? shortcuts : saved).map(({ id, title }) =>
+        <button key={id} type="button" onClick={() => onChoose(id)}>{title}<span aria-hidden="true" /></button>)}
+      {section !== "Most used" && message && <p role="status">{message}</p>}
+    </nav>
+  </>;
 }
 
 export function WorkspaceIntro() {

@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type ComponentType } from "react";
+import { quickTools } from "@/data/quick-tools";
+import type { ToolId } from "@/lib/tools";
 import { recipes } from "@/data/recipes";
 
 export function useConnection() {
@@ -24,7 +26,18 @@ const artwork = {
   "Extract text from a screenshot": <><path d="M5 13V6h7m16 0h7v7m0 14v7h-7m-16 0H5v-7M13 16v-3h14v3m-7-3v14m-4 0h8" /></>,
 };
 
-export function HomeLinks({ open }: { open: (command: string) => void }) {
+const topics = Object.keys(quickTools) as (keyof typeof quickTools)[];
+
+export function HomeLinks({ open, choose }: { open: (command: string) => void; choose: (id: ToolId) => void }) {
+  const [topic, setTopic] = useState<keyof typeof quickTools | "Recipes">("Recipes");
+  useEffect(()=>{
+    const update=()=>{try{
+      const saved=localStorage.getItem("morphkit-home-topic");
+      if(saved)setTopic(topics.find(name=>name===saved)??"Recipes");
+    }catch{/* Keep Recipes. */}};
+    update();window.addEventListener("studio-home",update);
+    return ()=>window.removeEventListener("studio-home",update);
+  },[]);
   const online = useConnection();
   return <>
     <div className="trust-line">
@@ -37,15 +50,28 @@ export function HomeLinks({ open }: { open: (command: string) => void }) {
       <a href="https://github.com/Flame7-7/MorphKit">Open source</a>
     </div>
     <section className="home-recipes" aria-label="Try one">
-      <h2>Try one</h2>
-      <div>{recipes.map(({ title, command }) =>
+      <header className="topic-bar">
+        <h2>Try one</h2>
+        <select aria-label="Quick tool category" value={topic} onChange={e => setTopic(topics.find(name => name === e.target.value) ?? "Recipes")}>
+          <option>Recipes</option>{topics.map(name => <option key={name}>{name}</option>)}
+        </select>
+        <nav aria-label="Quick tool categories">
+          <button type="button" aria-pressed={topic === "Recipes"} onClick={() => setTopic("Recipes")}>Recipes</button>
+          {topics.map(name => <button key={name} type="button" aria-pressed={topic === name} onClick={() => setTopic(name)}>{name}</button>)}
+        </nav>
+      </header>
+      {topic !== "Recipes" ? <ul className="topic-list">
+        {quickTools[topic].map(([id,label,hint]) => <li key={id}>
+          <button type="button" onClick={() => choose(id)}><strong>{label}</strong><small>{hint}</small></button>
+        </li>)}
+      </ul> : <div>{recipes.map(({ title, command }) =>
         <button key={title} type="button" onClick={() => open(command)}>
           <svg aria-hidden="true" width="40" height="40" viewBox="0 0 40 40" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" fill="none">
             <g transform="translate(-3 2) rotate(-10 20 20)" opacity=".18" fill="currentColor">{artwork[title]}</g>
             <g fill="var(--bar)">{artwork[title]}</g>
           </svg>
           {title}
-        </button>)}</div>
+        </button>)}</div>}
     </section>
   </>;
 }

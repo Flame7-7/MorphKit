@@ -32,6 +32,7 @@ function request(clauses?: string[], signal?: AbortSignal) {
 }
 
 export function warmSemantic() {
+  try {if(localStorage.getItem("morphkit-search-off")==="1")return Promise.resolve(false);} catch {/* Storage is optional. */}
   return loading ??= Promise.resolve().then(() => request()).then(() => (ready = true), () => false);
 }
 

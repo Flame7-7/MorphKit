@@ -14,5 +14,10 @@
   {"prompt":"make it smaller","input":"pdfs","expected":["pdfCompress"]},
   {"prompt":"make it smaller","input":"video","expected":["videoCompress"]},
   {"prompt":"crop to square, after that compress to 200KB, finally zip it","expected":["imageCrop","imageCompress","zipFiles"],"clauses":["crop to square","compress to 200KB","zip it"],"options":[{"aspect":"1:1"},{"targetKB":200},{}]},
-  {"prompt":"Add watermark 'Red, white and blue', then zip it","expected":["imageWatermark","zipFiles"],"clauses":["Add watermark 'Red, white and blue'","zip it"],"options":[{"text":"Red, white and blue"},{}]}
+  {"prompt":"Add watermark 'Red, white and blue', then zip it","expected":["imageWatermark","zipFiles"],"clauses":["Add watermark 'Red, white and blue'","zip it"],"options":[{"text":"Red, white and blue"},{}]},
+  {"prompt":"video ka size kam karo","expected":["videoCompress"]},
+  {"prompt":"photo se bg hata do","expected":["imageBackground"]},
+  {"prompt":"do pdf jodo","expected":["pdfMerge"]},
+  {"prompt":"reszie photo to 300 px","expected":["imageResize"]},
+  {"prompt":"isko chhota karo","input":"pdfs","expected":["pdfCompress"]}
 ]

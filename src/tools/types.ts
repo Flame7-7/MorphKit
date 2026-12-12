@@ -6,7 +6,7 @@ export type Category = typeof categories[number];
 export type FileKind = "images" | "pdfs" | "files" | "video" | "audio";
 export type OutputKind = FileKind | "text";
 export type Kind = OutputKind | "none" | "textPair";
-export type ToolResult = { kind: "text"; text: string } | { kind: FileKind; files: File[] };
+export type ToolResult = { kind: "text"; text: string } | { kind: FileKind; files: File[]; layout?: import("./pdf/pdfOrganize").Sheet[]; annotations?: import("../lib/pdf-annotations").Annotation[] };
 export type ToolData = ToolResult | { kind: "none" } | { kind: "textPair"; first: string; second: string };
 export type Options = Record<string, string | number>;
 

@@ -1,8 +1,25 @@
 "use client";
 
-import { useEffect, useState, type ComponentType } from "react";
+import { openStudio } from "./studio-link";
+import { useEffect, useEffectEvent, useState, type ComponentType } from "react";
 
-export function IdlePreview() {
+export function useFilePaste(attach: (files: File[]) => void, enabled = true) {
+  const receive = useEffectEvent(attach);
+  useEffect(() => {
+    if (!enabled) return;
+    function paste(event: ClipboardEvent) {
+      if (document.querySelector(".studio-shell[open]") || !event.clipboardData?.files.length || (event.target instanceof Element &&
+        event.target.closest("input,textarea,select,[contenteditable]:not(.sentence-editor)"))) return;
+      event.preventDefault();
+      event.stopPropagation();
+      receive(Array.from(event.clipboardData.files));
+    }
+    document.addEventListener("paste", paste, true);
+    return () => document.removeEventListener("paste", paste, true);
+  }, [enabled]);
+}
+
+export function IdlePreview({ attach }: { attach: (files: File[]) => void }) {
   const [Preview, setPreview] = useState<ComponentType>();
   const [hint, setHint] = useState(false);
   const [visible, setVisible] = useState(true);
@@ -20,6 +37,7 @@ export function IdlePreview() {
       if (idle !== undefined) window.cancelIdleCallback?.(idle);
     }
     function stop() { active = false; cancel(); setStopped(true); }
+    if (document.activeElement?.matches(".sentence-editor")) stop();
     function refresh() {
       cancel();
       const allowed = !document.hidden && !motion.matches;
@@ -48,10 +66,15 @@ export function IdlePreview() {
   }, []);
   return <div className="idle-preview" onPointerMove={() => setStopped(true)}>
     <div className="idle-hint">
-      <span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      <label className="pick-files">
+        <input type="file" multiple className="sr-only" aria-label="Choose files" onChange={e => {
+          attach(Array.from(e.target.files ?? [])); e.target.value = "";
+        }} />
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
         <path d="M12 16V3m-5 5 5-5 5 5M3 14v5q0 2 2 2h14q2 0 2-2v-5" />
-      </svg>Drop files anywhere</span>
-      {hint && !stopped && <span>Press <kbd>/</kbd> to browse</span>}
+      </svg>Choose files</label><span>Drop or paste here</span>
+      <button className="launch-studio" type="button" onClick={()=>openStudio()}>Open Studio <span aria-hidden="true">↗</span></button>
+      {hint && !stopped && <span className="browse-hint">Press <kbd>/</kbd> to browse</span>}
     </div>
     {!stopped && visible && Preview && <Preview />}
   </div>;

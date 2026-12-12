@@ -180,7 +180,9 @@ test("the 68px Inter command bar keeps results inside it and records tool use", 
   await expect(page.locator(".command-row")).toHaveCSS("height", "68px");
   await expect(editor).toHaveCSS("font-family", /^Inter/);
   await expect(editor).toHaveCSS("font-size", "20px");
-  await expect(card.getByRole("button")).toHaveCount(0);
+  await expect(card.getByRole("button")).toHaveCount(2);
+  await expect(card.getByRole("button", {name:"Open Studio"})).toBeEnabled();
+  await expect(card.getByRole("button", { name: "Choose files" })).toBeEnabled();
   await expect(page.getByRole("link", { name: "MorphKit home" })).toBeVisible();
   await expect(page.locator(".workspace-header").getByRole("link", { name: "Buy me a coffee" })).toHaveAttribute("href", /^https:\/\/(www\.)?buymeacoffee\.com\//);
   const allTools = page.locator(".workspace-header").getByRole("button", { name: "All tools" });
@@ -738,7 +740,7 @@ test("at 360px the light theme, suggestions and tool palette work from the keybo
 test("image results offer a draggable comparison and a ZIP of all transformed files", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/");
-  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(0, 0, 0)");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(32, 33, 36)");
   await page.getByRole("textbox", { name: "Describe a task" }).fill("Invert colors");
   const original = await fixtureImage(page);
   await page.getByLabel("Select files").setInputFiles([original, { ...original, name: "other.png" }]);

@@ -103,6 +103,7 @@ function applyPixels(drawing: CanvasRenderingContext2D | OffscreenCanvasRenderin
   } else {
     const brightness = Number(step.options.brightness ?? 0) * 2.55;
     const contrast = (1 + Number(step.options.contrast ?? 0) / 100) ** 2;
+    const saturation = 1 + Number(step.options.saturation ?? 0) / 100;
     for (let i = 0; i < data.length; i += 4) {
       const red = data[i];
       const green = data[i + 1];
@@ -115,10 +116,11 @@ function applyPixels(drawing: CanvasRenderingContext2D | OffscreenCanvasRenderin
         data[i] = 255 - red;
         data[i + 1] = 255 - green;
         data[i + 2] = 255 - blue;
-      } else if (step.tool === "imageAdjust") {
-        data[i] = (red - 128) * contrast + 128 + brightness;
-        data[i + 1] = (green - 128) * contrast + 128 + brightness;
-        data[i + 2] = (blue - 128) * contrast + 128 + brightness;
+      } else if (step.tool === "imageAdjust" || step.tool === "imageEdit") {
+        const gray = .2126 * red + .7152 * green + .0722 * blue;
+        data[i] = (gray + (red - gray) * saturation - 128) * contrast + 128 + brightness;
+        data[i+1] = (gray + (green - gray) * saturation - 128) * contrast + 128 + brightness;
+        data[i+2] = (gray + (blue - gray) * saturation - 128) * contrast + 128 + brightness;
       } else {
         const gray = Math.round(.2126 * red + .7152 * green + .0722 * blue);
         data[i] = data[i + 1] = data[i + 2] = gray;
@@ -157,17 +159,18 @@ export async function renderImage(file: File, step: Step): Promise<File> {
         width = size;
       }
     }
-    if (step.tool === "imageCrop") {
+    const edit = step.tool === "imageEdit";
+    if (step.tool === "imageCrop" || edit && step.options.aspect !== "Original") {
       const [horizontal, vertical] = String(step.options.aspect).split(":").map(Number);
       const ratio = horizontal / vertical;
       width = Math.max(1, Math.min(width, Math.round(height * ratio)));
       height = Math.max(1, Math.min(height, Math.round(width / ratio)));
       const origin = (dimension: number, cropSize: number, center: number) =>
         Math.max(0, Math.min(dimension - cropSize, Math.round(dimension * center / 100 - cropSize / 2)));
-      crop = { x: origin(decoded.width, width, Number(step.options.centerX)),
-        y: origin(decoded.height, height, Number(step.options.centerY)), width, height };
+      crop = { x: origin(decoded.width, width, Number(step.options.centerX ?? 50)),
+        y: origin(decoded.height, height, Number(step.options.centerY ?? 50)), width, height };
     }
-    if (step.tool === "imageConvert") {
+    if (step.tool === "imageConvert" || edit) {
       type = "image/" + step.options.format;
       quality = Number(step.options.quality ?? 92) / 100;
     }
@@ -183,7 +186,7 @@ export async function renderImage(file: File, step: Step): Promise<File> {
       type = originalType === opaque ? opaque : "image/webp";
       quality = Number(step.options.quality) / 100;
     }
-    if (step.tool === "imageRotate") rotation = Number(step.options.rotation);
+    if (step.tool === "imageRotate" || edit) rotation = Number(step.options.rotation);
     const turned = rotation === 90 || rotation === 270;
     const { canvas, drawing } = surface(turned ? height : width, turned ? width : height);
     if (type === opaque) {
@@ -192,14 +195,14 @@ export async function renderImage(file: File, step: Step): Promise<File> {
     }
     drawing.translate(canvas.width / 2, canvas.height / 2);
     drawing.rotate(rotation * Math.PI / 180);
-    if (step.tool === "imageFlip") {
-      const vertical = step.options.direction === "vertical";
+    if (step.tool === "imageFlip" || edit && step.options.mirror !== "Off") {
+      const vertical = step.options.direction === "vertical" || step.options.mirror === "Vertical";
       drawing.scale(vertical ? 1 : -1, vertical ? -1 : 1);
     }
     if (crop) drawing.drawImage(decoded.image, crop.x, crop.y, crop.width, crop.height, -width / 2, -height / 2, width, height);
     else drawing.drawImage(decoded.image, -width / 2, -height / 2, width, height);
     if (step.tool === "imageGrayscale" || step.tool === "imageSepia" || step.tool === "imageInvert" ||
-      step.tool === "imageAdjust" || step.tool === "imagePixelate" || step.tool === "imageRound") {
+      step.tool === "imageAdjust" || edit && (step.options.saturation || step.options.contrast || step.options.brightness) || step.tool === "imagePixelate" || step.tool === "imageRound") {
       applyPixels(drawing, canvas.width, canvas.height, step);
     }
     if (step.tool === "imageWatermark") {
@@ -220,7 +223,7 @@ export async function renderImage(file: File, step: Step): Promise<File> {
     const limit = step.tool === "imageCompress" ? Number(step.options.targetKB ?? 0) * 1000 : 0;
     const blob = limit ? await encodeToSize(canvas, type, limit) : await exportImage(canvas, type, quality);
     const extension = type === opaque ? "jpg" : type.split("/")[1];
-    return new File([blob], fileStem(file.name) + "." + extension, { type });
+    return new File([blob], fileStem(file.name) + (edit ? "-edited." : ".") + extension, { type });
   } finally {
     decoded.release();
   }

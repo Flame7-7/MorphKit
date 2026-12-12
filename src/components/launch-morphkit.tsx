@@ -1,18 +1,42 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { setupDesktop, type StudioStart } from "./studio-link";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { FileKind, ToolId } from "@/lib/tools";
 import type { MorphKit as Workspace } from "./morphkit";
 import { commandPlaceholder, IdleSentence, MorphCard } from "./sentence-chrome";
 import { MostUsed, useMostUsed, WorkspaceFooter, WorkspaceIntro, WorkspaceNavigation } from "./workspace-navigation";
 import { HomeLinks, LazyDiscovery } from "./home-discovery";
-import { IdlePreview } from "./idle-preview";
+import { IdlePreview, useFilePaste } from "./idle-preview";
+
+const Studio=lazy(()=>import("./studio"));
 
 type Action = "focus" | "tools";
 
 type StarterTool = { id: ToolId; title: string; sentence: string; file?: { kind: FileKind; accept?: string } };
 
-export function LaunchMorphKit({ tool, stars }: { tool?: StarterTool; stars?: number }) {
+export function LaunchMorphKit(props: { tool?: StarterTool; stars?: number }) {
+  const [start,setStart]=useState<StudioStart>();
+  useEffect(()=>{
+    const view=new URL(location.href).searchParams.get("studio");
+    if(view)setStart({mode:view});
+    const receive=(event:Event)=>setStart((event as CustomEvent<StudioStart>).detail);
+    window.addEventListener("morphkit-studio",receive);
+    const teardown=setupDesktop(files=>setStart({files}));
+    return ()=>{teardown();window.removeEventListener("morphkit-studio",receive);};
+  },[]);
+  return <><Launcher {...props}/>
+    {start&&<Suspense fallback={<div role="status" className="opening-studio">Opening Studio…</div>}>
+      <Studio start={start} close={()=>{
+        setStart(undefined);
+        const url=new URL(location.href);
+        if(url.searchParams.has("studio")){url.searchParams.delete("studio");history.replaceState(history.state,"",url.href);}
+      }}/>
+    </Suspense>}
+  </>;
+}
+
+function Launcher({ tool, stars }: { tool?: StarterTool; stars?: number }) {
   const [component, setComponent] = useState<typeof Workspace>();
   const [command, setCommand] = useState("");
   const [category, setCategory] = useState("");
@@ -72,6 +96,7 @@ export function LaunchMorphKit({ tool, stars }: { tool?: StarterTool; stars?: nu
     return () => { mounted = false; };
   }, [loading]);
 
+  useFilePaste(attach, !component);
   if (component) {
     const Loaded = component;
     return <Loaded initialTool={shortcut ?? tool?.id} initialCommand={command} initialFiles={files} activate={action} initialCategory={category} stars={stars} home={!tool} />;
@@ -108,7 +133,7 @@ export function LaunchMorphKit({ tool, stars }: { tool?: StarterTool; stars?: nu
           onFocus={() => start("focus")}
           onInput={(event) => start("focus", (event.currentTarget.textContent ?? "").slice(0, 500))}>{tool?.sentence}</div>
       </div></div>
-        {!tool && !action && <IdlePreview />}
+        {!tool && !action && <IdlePreview attach={attach} />}
         {kind && action !== "tools" && <section className="sentence-controls" aria-label="Workflow">
           <input ref={picker} className="sr-only" type="file" tabIndex={-1} aria-label="Select files"
             accept={tool.file?.accept} multiple onChange={(event) => {
@@ -121,7 +146,7 @@ export function LaunchMorphKit({ tool, stars }: { tool?: StarterTool; stars?: nu
         </section>}
         {error && <p className="bar-message" role="alert">{error}</p>}
       </MorphCard>
-      {!tool && !action && <HomeLinks open={(value) => start("focus", value)} />}
+      {!tool && !action && <HomeLinks choose={id => { setShortcut(id); start("focus", ""); }} open={(value) => start("focus", value)} />}
       {!tool && !action && <MostUsed shortcuts={shortcuts} onChoose={(id) => {
         setShortcut(id);
         start("focus", "");

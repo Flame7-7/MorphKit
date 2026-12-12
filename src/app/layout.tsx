@@ -7,6 +7,7 @@ import "./discovery.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.MORPHKIT_SITE_URL ?? "http://127.0.0.1:3000"),
+  manifest: "/manifest.webmanifest",
   title: "MorphKit — Browser toolbox",
   description: "Run image, PDF, text, media, and developer tools entirely in your browser.",
   openGraph: { type: "website", images: [{ url: "/og/home", width: 1200, height: 630, alt: "MorphKit command bar" }] },

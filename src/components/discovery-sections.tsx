@@ -20,7 +20,7 @@ const icons = {
 };
 const groups = [
   ["Images", "Images", ["Resize images", "Remove background", "Crop images to a square"]],
-  ["PDF", "PDF", ["Merge PDFs", "Compress PDF", "Extract PDF text"]],
+  ["PDF", "PDF", ["Edit PDF", "Organize PDF pages", "Merge PDFs"]],
   ["Text", "Text", ["Count words", "Lowercase text", "Sort lines"]],
   ["Developer", "Developer", ["Format JSON", "CSV to JSON", "YAML to JSON"]],
   ["Calculators", "Numbers & Calculators", ["5 km to miles", "15% of 120", "45 + 16"]],
@@ -30,7 +30,7 @@ const groups = [
   ["Files", "Files", ["Create ZIP", "Unzip files", "Batch rename files"]],
   ["Color", "Color", ["Random HEX color", "Palette from image", "Color contrast ratio"]],
   ["Encodings", "Ciphers & Encodings", ["Text to binary", "Hex to text", "Decode Morse code"]],
-  ["Everything", "All tools", ["Generate QR code", "Hash files", "Count words"]],
+  ["Everything", "All tools", ["Generate QR code", "Hash files", "Compress PDF"]],
 ] as const;
 
 const available = toolIds.filter((id) => !legacyImageFormat(id));

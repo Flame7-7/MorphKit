@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { env, pipeline } from "@huggingface/transformers";
 import { z } from "zod";
 import { splitPrompt, classifyLocal, rankClause, stepFromClause, type Candidate } from "../src/lib/intent";
@@ -24,6 +24,10 @@ async function main() {
   if (process.env.MORPHKIT_EMBEDDING_CACHE) env.cacheDir = process.env.MORPHKIT_EMBEDDING_CACHE;
   const info = indexMetadata.parse(JSON.parse(readFileSync(target + "/index.json", "utf8")));
   const index = Int8Array.from(readFileSync(target + "/index.i8"));
+  if (existsSync("public/search/models/" + info.model + "/onnx/model_quantized.onnx")) {
+    env.localModelPath = "public/search/models/";
+    env.allowRemoteModels = false;
+  }
   const embed = await pipeline("feature-extraction", info.model, { dtype: "q8" });
   const split = cases.map(({ prompt }) => { try { return splitPrompt(prompt); } catch { return []; } });
   const unique = [...new Set([...split.flat(), ...cases.filter(({ expected }) => expected.length === 1).map(({ prompt }) => prompt)])];
